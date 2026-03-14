@@ -1,0 +1,58 @@
+{% extends "admin/base.html" %}
+{% block title %}Notícias{% endblock %}
+{% block page_title %}Central de Notícias{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.news_create') }}" class="btn btn-primary">+ Nova Notícia</a>
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+  <div class="card-body" style="padding:0">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Título</th>
+          <th>Categoria</th>
+          <th>Comitê</th>
+          <th>Crise</th>
+          <th>Publicada</th>
+          <th>Data</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in news %}
+        <tr>
+          <td class="text-muted">{{ n.id }}</td>
+          <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600">
+            {{ n.title }}
+          </td>
+          <td><span class="badge badge-{{ n.category }}">{{ n.category }}</span></td>
+          <td class="text-muted">{{ n.committee or '—' }}</td>
+          <td>{{ '🚨' if n.is_crisis else '—' }}</td>
+          <td>{{ '✅' if n.published else '🔒' }}</td>
+          <td class="text-muted">{{ n.created_at.strftime('%d/%m %H:%M') }}</td>
+          <td style="display:flex;gap:4px;flex-wrap:wrap">
+            <a href="{{ url_for('admin.news_edit', id=n.id) }}" class="btn btn-ghost btn-sm">Editar</a>
+            <form method="POST" action="{{ url_for('admin.news_delete', id=n.id) }}"
+                  onsubmit="return confirm('Deletar esta notícia?')">
+              <button class="btn btn-danger btn-sm" type="submit">Del</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" style="text-align:center;color:var(--muted);padding:32px">
+            Nenhuma notícia ainda. <a href="{{ url_for('admin.news_create') }}">Criar a primeira →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

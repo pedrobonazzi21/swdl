@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Admin{% endblock %} — SWDL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* ── TOKENS ─────────────────────────────────────────────── */
+    :root {
+      --navy:      #101E4C;
+      --navy-dark: #0A1230;
+      --gold:      #B79441;
+      --gold-l:    #D4B060;
+      --slate:     #B1B5CB;
+      --offwhite:  #F7F5F0;
+      --white:     #FFFFFF;
+      --text:      #1a1a2e;
+      --muted:     #6B6F85;
+      --border:    rgba(16,30,76,.10);
+      --sidebar-w: 240px;
+      --red:    #C0392B;
+      --green:  #1E7B45;
+      --orange: #CA6F1E;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+    html { font-size:16px; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--offwhite);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color:inherit; text-decoration:none; }
+
+    /* ── LAYOUT ──────────────────────────────────────────────── */
+    .admin-wrap { display:flex; min-height:100vh; }
+
+    /* ── SIDEBAR ─────────────────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--navy-dark);
+      display: flex; flex-direction: column;
+      position: fixed; top:0; left:0; bottom:0;
+      z-index: 50; overflow-y:auto;
+    }
+
+    .sidebar-logo {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      display: flex; align-items: center; gap:10px;
+    }
+    .sidebar-logo-badge {
+      width:34px; height:34px; background:var(--gold); border-radius:5px;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Playfair Display',serif; font-weight:900; font-size:13px;
+      color:var(--navy); flex-shrink:0;
+    }
+    .sidebar-logo-text {
+      font-family:'Playfair Display',serif; font-size:12px; font-weight:700;
+      color:var(--white); line-height:1.2;
+    }
+    .sidebar-logo-text span { color:var(--gold); font-size:10px; }
+
+    .sidebar-section {
+      padding: 20px 12px 4px;
+      font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
+      letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.2);
+    }
+
+    .sidebar-nav { list-style:none; padding:4px 8px; }
+    .sidebar-nav li { margin-bottom:2px; }
+    .sidebar-nav a {
+      display:flex; align-items:center; gap:10px;
+      padding:9px 12px; border-radius:5px;
+      font-size:13px; font-weight:500; color:rgba(255,255,255,.5);
+      transition:background .2s, color .2s;
+    }
+    .sidebar-nav a:hover { background:rgba(255,255,255,.06); color:var(--white); }
+    .sidebar-nav a.active { background:rgba(183,148,65,.15); color:var(--gold); }
+    .sidebar-nav .nav-icon { font-size:15px; width:18px; text-align:center; flex-shrink:0; }
+
+    .sidebar-footer {
+      margin-top:auto; padding:16px;
+      border-top:1px solid rgba(255,255,255,.07);
+    }
+    .sidebar-user {
+      display:flex; align-items:center; gap:10px;
+      padding:10px; border-radius:6px;
+      background:rgba(255,255,255,.04);
+    }
+    .sidebar-avatar {
+      width:32px; height:32px; border-radius:50%;
+      background:var(--gold); display:flex; align-items:center; justify-content:center;
+      font-family:'Playfair Display',serif; font-size:14px; font-weight:700;
+      color:var(--navy); flex-shrink:0;
+    }
+    .sidebar-user-name { font-size:12px; font-weight:600; color:var(--white); line-height:1.2; }
+    .sidebar-user-role { font-size:10px; color:var(--slate); }
+    .sidebar-logout {
+      display:block; margin-top:10px; text-align:center;
+      font-size:11px; color:rgba(255,255,255,.25);
+      padding:6px; border-radius:4px;
+      transition:color .2s, background .2s;
+    }
+    .sidebar-logout:hover { color:var(--white); background:rgba(192,57,43,.25); }
+
+    /* ── MAIN CONTENT ────────────────────────────────────────── */
+    .admin-main {
+      margin-left: var(--sidebar-w);
+      flex:1; display:flex; flex-direction:column; min-height:100vh;
+    }
+
+    /* Top bar */
+    .admin-topbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top:0; z-index:40;
+    }
+    .admin-topbar-title {
+      font-family:'Playfair Display',serif;
+      font-size:18px; font-weight:700; color:var(--navy);
+    }
+    .topbar-actions { display:flex; gap:8px; }
+
+    /* Page body */
+    .admin-body { padding:32px; flex:1; }
+
+    /* ── FLASH MESSAGES ──────────────────────────────────────── */
+    .flash-list { margin-bottom:20px; }
+    .flash {
+      padding:12px 16px; border-radius:4px; font-size:13px; font-weight:500;
+      margin-bottom:8px; display:flex; align-items:center; gap:10px;
+    }
+    .flash.success { background:#d4edda; color:#155724; border:1px solid #c3e6cb; }
+    .flash.info    { background:#d1ecf1; color:#0c5460; border:1px solid #bee5eb; }
+    .flash.warning { background:#fff3cd; color:#856404; border:1px solid #ffeeba; }
+    .flash.error   { background:#f8d7da; color:#721c24; border:1px solid #f5c6cb; }
+
+    /* ── CARDS ───────────────────────────────────────────────── */
+    .card {
+      background: var(--white); border:1px solid var(--border);
+      border-radius:6px; overflow:hidden;
+    }
+    .card-header {
+      padding:16px 20px; border-bottom:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .card-title {
+      font-family:'Playfair Display',serif;
+      font-size:16px; font-weight:700; color:var(--navy);
+    }
+    .card-body { padding:20px; }
+
+    /* ── STATS GRID ──────────────────────────────────────────── */
+    .stats-grid {
+      display:grid; grid-template-columns:repeat(4,1fr); gap:16px;
+      margin-bottom:28px;
+    }
+    .stat-tile {
+      background:var(--white); border:1px solid var(--border);
+      border-radius:6px; padding:20px 22px;
+      border-left:4px solid var(--navy);
+      transition:transform .2s, box-shadow .2s;
+    }
+    .stat-tile:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(16,30,76,.08); }
+    .stat-tile:nth-child(2) { border-left-color:var(--gold); }
+    .stat-tile:nth-child(3) { border-left-color:var(--green); }
+    .stat-tile:nth-child(4) { border-left-color:var(--orange); }
+    .stat-tile-num {
+      font-family:'Playfair Display',serif; font-size:38px; font-weight:700;
+      color:var(--navy); line-height:1; display:block;
+    }
+    .stat-tile-label {
+      font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+      color:var(--muted); margin-top:4px; display:block;
+    }
+
+    /* ── TABLE ───────────────────────────────────────────────── */
+    .admin-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .admin-table th {
+      text-align:left; padding:10px 14px;
+      font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+      color:var(--muted); border-bottom:2px solid var(--border);
+      background:rgba(16,30,76,.02);
+    }
+    .admin-table td {
+      padding:12px 14px; border-bottom:1px solid var(--border);
+      vertical-align:middle;
+    }
+    .admin-table tr:last-child td { border-bottom:none; }
+    .admin-table tr:hover td { background:rgba(183,148,65,.03); }
+
+    /* ── BADGES ──────────────────────────────────────────────── */
+    .badge {
+      display:inline-flex; align-items:center;
+      font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
+      letter-spacing:.08em; text-transform:uppercase;
+      padding:3px 9px; border-radius:2px; color:var(--white);
+    }
+    .badge-pending  { background:#856404; }
+    .badge-approved { background:var(--green); }
+    .badge-rejected { background:var(--red); }
+    .badge-now      { background:var(--gold); color:var(--navy); }
+    .badge-done     { background:var(--slate); color:var(--navy); }
+    .badge-next     { background:var(--navy); }
+    .badge-crisis   { background:var(--red); }
+    .badge-break    { background:#4A5568; }
+    .badge-crise    { background:var(--red); }
+    .badge-oficial  { background:#1A5276; }
+    .badge-imprensa { background:var(--green); }
+    .badge-votacao  { background:var(--navy); }
+
+    /* ── BUTTONS ─────────────────────────────────────────────── */
+    .btn {
+      display:inline-flex; align-items:center; gap:6px;
+      font-family:'DM Sans',sans-serif; font-weight:700;
+      font-size:11px; letter-spacing:.07em; text-transform:uppercase;
+      padding:9px 18px; border-radius:3px; border:none;
+      cursor:pointer; text-decoration:none;
+      transition:transform .15s, box-shadow .15s, background .15s;
+    }
+    .btn:hover { transform:translateY(-1px); }
+    .btn-primary  { background:var(--gold); color:var(--navy); }
+    .btn-primary:hover { background:var(--gold-l); box-shadow:0 4px 14px rgba(183,148,65,.3); }
+    .btn-navy    { background:var(--navy); color:var(--white); }
+    .btn-navy:hover { background:#1d3461; }
+    .btn-ghost   { background:transparent; color:var(--navy); border:1.5px solid var(--border); }
+    .btn-ghost:hover { border-color:var(--navy); }
+    .btn-danger  { background:var(--red); color:var(--white); }
+    .btn-danger:hover { background:#a93226; }
+    .btn-sm { padding:6px 12px; font-size:10px; }
+
+    /* ── FORMS ───────────────────────────────────────────────── */
+    .form-group { margin-bottom:18px; }
+    .form-group label {
+      display:block; font-size:10px; font-weight:700;
+      letter-spacing:.09em; text-transform:uppercase;
+      color:var(--navy); margin-bottom:5px;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width:100%; padding:10px 13px;
+      border:1px solid rgba(16,30,76,.18); border-radius:3px;
+      font-family:'DM Sans',sans-serif; font-size:14px;
+      color:var(--text); background:var(--white);
+      outline:none; appearance:none;
+      transition:border-color .2s, box-shadow .2s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color:var(--gold);
+      box-shadow:0 0 0 3px rgba(183,148,65,.10);
+    }
+    .form-group textarea { resize:vertical; min-height:100px; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .form-check {
+      display:flex; align-items:center; gap:8px;
+      font-size:13px; color:var(--text); cursor:pointer;
+    }
+    .form-check input { width:16px; height:16px; accent-color:var(--navy); cursor:pointer; }
+
+    /* ── SECTION DIVIDER ─────────────────────────────────────── */
+    .page-header {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:24px; flex-wrap:wrap; gap:12px;
+    }
+    .page-title {
+      font-family:'Playfair Display',serif;
+      font-size:26px; font-weight:700; color:var(--navy);
+    }
+
+    /* Grid layout helpers */
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
+    .mt-4  { margin-top:16px; }
+    .mt-8  { margin-top:32px; }
+    .text-muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+<div class="admin-wrap">
+
+  <!-- ── SIDEBAR ──────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-badge">SW</div>
+      <div class="sidebar-logo-text">
+        SWDL Admin<br><span>Painel de Controle</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Principal</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin.dashboard') }}"
+           class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">
+          <span class="nav-icon">🏠</span> Dashboard
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-section">Conteúdo</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin.news_list') }}"
+           class="{{ 'active' if 'news' in request.endpoint }}">
+          <span class="nav-icon">📰</span> Notícias
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.agenda_list') }}"
+           class="{{ 'active' if 'agenda' in request.endpoint }}">
+          <span class="nav-icon">📅</span> Agenda
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-section">Inscrições</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin.inscriptions_list') }}"
+           class="{{ 'active' if 'inscription' in request.endpoint }}">
+          <span class="nav-icon">📋</span> Inscrições
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.delegations_list') }}"
+           class="{{ 'active' if 'delegation' in request.endpoint }}">
+          <span class="nav-icon">🌍</span> Delegações
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.delegate_create') }}"
+           class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
+          <span class="nav-icon">➕</span> Novo Delegado
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('vote.vote_list') }}"
+           class="{{ 'active' if 'vote' in request.endpoint }}">
+          <span class="nav-icon">🗳️</span> Votações
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-section">Sistema</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="/" target="_blank">
+          <span class="nav-icon">🔗</span> Ver Site
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar">
+          {{ current_user.name[0].upper() }}
+        </div>
+        <div>
+          <div class="sidebar-user-name">{{ current_user.name }}</div>
+          <div class="sidebar-user-role">{{ current_user.role }}</div>
+        </div>
+      </div>
+      <a href="{{ url_for('auth.logout') }}" class="sidebar-logout">
+        ← Sair
+      </a>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ─────────────────────────────────────────────── -->
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <div class="admin-topbar-title">{% block page_title %}{% endblock %}</div>
+      <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </div>
+
+    <div class="admin-body">
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-list">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SWDL — Telão</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy:#101E4C; --navy-d:#0A1230; --navy-mid:#1d3461;
+      --gold:#B79441; --gold-l:#D4B060;
+      --green:#1E7B45; --green-l:#27AE60;
+      --red:#C0392B;   --red-l:#E74C3C;
+      --slate:#B1B5CB; --white:#fff;
+      --muted:rgba(255,255,255,.4);
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--navy-d);color:var(--white);font-family:'DM Sans',sans-serif;
+         height:100vh;overflow:hidden;display:flex;flex-direction:column;
+         -webkit-font-smoothing:antialiased}
+
+    /* ── HEADER ── */
+    .t-header{display:flex;align-items:center;justify-content:space-between;
+              padding:14px 36px;border-bottom:1px solid rgba(183,148,65,.2);flex-shrink:0}
+    .t-logo{font-family:'Playfair Display',serif;font-size:20px;font-weight:900;letter-spacing:.04em}
+    .t-logo span{color:var(--gold)}
+    .t-clock{font-family:'DM Mono',monospace;font-size:14px;color:var(--muted)}
+    .t-committee{font-family:'DM Mono',monospace;font-size:10px;font-weight:700;
+                 letter-spacing:.14em;text-transform:uppercase;color:var(--gold);
+                 padding:4px 12px;border:1px solid rgba(183,148,65,.3);border-radius:2px}
+
+    /* ── DEBATE TIMER BAR ── */
+    .t-debate-bar{display:flex;align-items:center;justify-content:space-between;
+                  padding:8px 36px;background:rgba(183,148,65,.06);
+                  border-bottom:1px solid rgba(183,148,65,.12);flex-shrink:0;gap:16px}
+    .debate-label{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+                  letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+    .debate-time{font-family:'DM Mono',monospace;font-size:22px;font-weight:700;
+                 color:var(--white);min-width:80px;text-align:center}
+    .debate-time.paused{color:var(--gold)}
+    .debate-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+                color:var(--white);border-radius:3px;padding:5px 14px;font-size:11px;
+                font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+                font-family:'DM Sans',sans-serif;transition:background .2s}
+    .debate-btn:hover{background:rgba(255,255,255,.15)}
+    .debate-btn.paused-btn{border-color:var(--gold);color:var(--gold)}
+
+    /* ── MAIN ── */
+    .t-main{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+
+    /* ── IDLE ── */
+    #idleScreen{position:absolute;inset:0;display:flex;flex-direction:column;
+                align-items:center;justify-content:center;gap:20px}
+    .idle-logo{font-family:'Playfair Display',serif;
+               font-size:clamp(48px,8vw,96px);font-weight:900;
+               background:linear-gradient(135deg,var(--white) 0%,var(--gold) 100%);
+               -webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .idle-sub{font-family:'DM Mono',monospace;font-size:13px;letter-spacing:.2em;
+              text-transform:uppercase;color:var(--muted)}
+    .idle-dot{width:8px;height:8px;border-radius:50%;background:var(--gold);
+              margin-top:12px;animation:pulse-gold 2s infinite}
+
+    /* ── VOTE SCREEN ── */
+    #voteScreen{display:none;flex:1;flex-direction:column;overflow:hidden}
+
+    .t-question-bar{padding:16px 36px 14px;border-bottom:1px solid rgba(255,255,255,.07);
+                    display:flex;align-items:center;justify-content:space-between;
+                    gap:24px;flex-shrink:0}
+    .t-q-label{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+               letter-spacing:.16em;text-transform:uppercase;color:var(--gold);
+               display:flex;align-items:center;gap:6px;margin-bottom:5px}
+    .live-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);
+              animation:pulse-gold 1.2s infinite;display:inline-block}
+    .t-q-text{font-family:'Playfair Display',serif;
+              font-size:clamp(16px,2.2vw,26px);font-weight:700;line-height:1.2;flex:1}
+    .t-q-desc{font-size:12px;color:var(--muted);margin-top:3px}
+
+    /* Cronômetro circular */
+    .t-timer{flex-shrink:0;text-align:center;position:relative}
+    .t-timer svg{transform:rotate(-90deg)}
+    .timer-track{fill:none;stroke:rgba(255,255,255,.08);stroke-width:5}
+    .timer-fill{fill:none;stroke:var(--gold);stroke-width:5;stroke-linecap:round;
+                stroke-dasharray:226;stroke-dashoffset:0;
+                transition:stroke-dashoffset .9s linear,stroke .5s}
+    .t-timer-num{position:absolute;inset:0;display:flex;align-items:center;
+                 justify-content:center;font-family:'DM Mono',monospace;
+                 font-size:22px;font-weight:700;color:var(--white)}
+
+    /* Listas */
+    .t-lists{flex:1;display:grid;grid-template-columns:1fr 72px 1fr;overflow:hidden}
+    .t-list{display:flex;flex-direction:column;overflow:hidden;padding:14px 0}
+    .t-list-header{display:flex;align-items:center;gap:8px;padding:0 20px 10px;
+                   border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:10px;flex-shrink:0}
+    .t-list-icon{font-size:18px}
+    .t-list-title{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+                  letter-spacing:.12em;text-transform:uppercase}
+    .t-list-count{margin-left:auto;font-family:'DM Mono',monospace;font-size:20px;font-weight:700}
+    .t-list.favor  .t-list-title,.t-list.favor  .t-list-count{color:var(--green-l)}
+    .t-list.contra .t-list-title,.t-list.contra .t-list-count{color:var(--red-l)}
+    .t-list-body{flex:1;overflow-y:auto;padding:0 12px;scrollbar-width:none}
+    .t-list-body::-webkit-scrollbar{display:none}
+
+    .t-country-item{display:flex;align-items:center;gap:9px;padding:6px 8px;
+                    border-radius:4px;margin-bottom:3px;
+                    animation:itemIn .4s cubic-bezier(.22,1,.36,1) both}
+    .t-list.favor  .t-country-item{background:rgba(30,123,69,.14)}
+    .t-list.contra .t-country-item{background:rgba(192,57,43,.14)}
+    .t-flag-img{height:20px;border-radius:2px;flex-shrink:0;
+                box-shadow:0 1px 4px rgba(0,0,0,.3)}
+    .t-flag-emoji{font-size:18px;flex-shrink:0}
+    .t-country-name{font-size:12px;font-weight:600;color:var(--white);
+                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    /* Divider */
+    .t-divider{display:flex;flex-direction:column;align-items:center;
+               justify-content:center;gap:14px;
+               border-left:1px solid rgba(255,255,255,.06);
+               border-right:1px solid rgba(255,255,255,.06)}
+    .t-vs{font-family:'Playfair Display',serif;font-size:20px;font-weight:900;
+          color:rgba(255,255,255,.1)}
+    .t-abs-block{display:flex;flex-direction:column;align-items:center;gap:3px}
+    .t-abs-label{font-family:'DM Mono',monospace;font-size:8px;font-weight:700;
+                 letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+    .t-abs-count{font-family:'DM Mono',monospace;font-size:26px;font-weight:700;color:var(--slate)}
+
+    /* Resultado */
+    #resultScreen{display:none;flex:1;flex-direction:column;align-items:center;
+                  justify-content:center;gap:28px;padding:40px}
+    .r-label{font-family:'DM Mono',monospace;font-size:10px;font-weight:700;
+             letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+    .r-title{font-family:'Playfair Display',serif;
+             font-size:clamp(20px,3vw,34px);font-weight:700;text-align:center;max-width:800px}
+    .r-bars{display:flex;gap:28px;align-items:flex-end}
+    .r-col{text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .r-num{font-family:'Playfair Display',serif;font-size:clamp(44px,7vw,88px);font-weight:900}
+    .r-bar{width:110px;border-radius:4px 4px 0 0;transition:height 1.2s cubic-bezier(.22,1,.36,1);min-height:8px}
+    .r-lbl{font-family:'DM Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    .favor-col  .r-num,.favor-col  .r-lbl{color:var(--green-l)} .favor-col  .r-bar{background:var(--green-l)}
+    .contra-col .r-num,.contra-col .r-lbl{color:var(--red-l)}   .contra-col .r-bar{background:var(--red-l)}
+    .abs-col    .r-num,.abs-col    .r-lbl{color:var(--slate)}    .abs-col    .r-bar{background:var(--slate)}
+    .verdict{font-family:'DM Mono',monospace;font-size:12px;font-weight:700;
+             letter-spacing:.14em;text-transform:uppercase;padding:10px 28px;border-radius:3px}
+    .v-ok  {background:rgba(30,123,69,.2);color:var(--green-l);border:1px solid var(--green-l)}
+    .v-no  {background:rgba(192,57,43,.2);color:var(--red-l);  border:1px solid var(--red-l)}
+    .v-tie {background:rgba(177,181,203,.1);color:var(--slate); border:1px solid var(--slate)}
+
+    /* Ticker */
+    .t-ticker{height:36px;background:rgba(183,148,65,.08);
+              border-top:1px solid rgba(183,148,65,.2);
+              display:flex;align-items:center;overflow:hidden;flex-shrink:0}
+    .t-ticker-label{background:var(--gold);color:var(--navy);font-family:'DM Mono',monospace;
+                    font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+                    padding:0 12px;height:100%;display:flex;align-items:center;flex-shrink:0}
+    .t-ticker-inner{display:flex;align-items:center;height:100%;white-space:nowrap;
+                    animation:ticker 35s linear infinite}
+    .t-ticker-item{font-size:12px;color:rgba(255,255,255,.65);padding:0 36px}
+    .t-ticker-sep{color:var(--gold);opacity:.4}
+
+    @keyframes ticker{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
+    @keyframes pulse-gold{0%,100%{opacity:1}50%{opacity:.3}}
+    @keyframes itemIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="t-header">
+  <div class="t-logo">SW<span>DL</span> <span style="font-size:13px;font-weight:400;color:var(--muted);font-family:'DM Mono',monospace">2025</span></div>
+  <div id="committeeTag" class="t-committee" style="visibility:hidden">GERAL</div>
+  <div class="t-clock" id="clock">--:--:--</div>
+</header>
+
+<!-- DEBATE TIMER BAR -->
+<div class="t-debate-bar">
+  <div>
+    <div class="debate-label">⏱ Tempo Total de Debate</div>
+  </div>
+  <div class="debate-time" id="debateTime">00:00:00</div>
+  <div style="display:flex;gap:8px">
+    <button class="debate-btn" id="debateToggleBtn" onclick="toggleDebate()">▶ Iniciar</button>
+    <button class="debate-btn" onclick="resetDebate()" style="opacity:.6">↺ Zerar</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="t-main">
+
+  <!-- IDLE -->
+  <div id="idleScreen">
+    <div class="idle-logo">SWDL 2025</div>
+    <div class="idle-sub">Aguardando votação...</div>
+    <div class="idle-dot"></div>
+  </div>
+
+  <!-- VOTAÇÃO -->
+  <div id="voteScreen">
+    <div class="t-question-bar">
+      <div style="flex:1;min-width:0">
+        <div class="t-q-label"><span class="live-dot"></span> Votação em andamento</div>
+        <div class="t-q-text" id="qTitle">—</div>
+        <div class="t-q-desc"  id="qDesc"></div>
+      </div>
+      <div class="t-timer">
+        <svg width="86" height="86" viewBox="0 0 86 86">
+          <circle class="timer-track" cx="43" cy="43" r="36"/>
+          <circle class="timer-fill"  cx="43" cy="43" r="36" id="timerArc"/>
+        </svg>
+        <div class="t-timer-num" id="timerNum">--:--</div>
+      </div>
+    </div>
+
+    <div class="t-lists">
+      <!-- CONTRA -->
+      <div class="t-list contra">
+        <div class="t-list-header">
+          <span class="t-list-icon">❌</span>
+          <span class="t-list-title">Contra</span>
+          <span class="t-list-count" id="cnt-contra">0</span>
+        </div>
+        <div class="t-list-body" id="list-contra"></div>
+      </div>
+
+      <!-- DIVIDER -->
+      <div class="t-divider">
+        <div class="t-vs">VS</div>
+        <div class="t-abs-block">
+          <div class="t-abs-label">Abstenção</div>
+          <div class="t-abs-count" id="cnt-abstencao">0</div>
+        </div>
+      </div>
+
+      <!-- A FAVOR -->
+      <div class="t-list favor">
+        <div class="t-list-header">
+          <span class="t-list-icon">✅</span>
+          <span class="t-list-title">A Favor</span>
+          <span class="t-list-count" id="cnt-favor">0</span>
+        </div>
+        <div class="t-list-body" id="list-favor"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTADO -->
+  <div id="resultScreen">
+    <div class="r-label">Resultado Final</div>
+    <div class="r-title" id="rTitle"></div>
+    <div class="r-bars">
+      <div class="r-col contra-col">
+        <div class="r-num" id="r-contra">0</div>
+        <div class="r-bar" id="rb-contra" style="height:8px"></div>
+        <div class="r-lbl">Contra</div>
+      </div>
+      <div class="r-col favor-col">
+        <div class="r-num" id="r-favor">0</div>
+        <div class="r-bar" id="rb-favor" style="height:8px"></div>
+        <div class="r-lbl">A Favor</div>
+      </div>
+      <div class="r-col abs-col">
+        <div class="r-num" id="r-abs">0</div>
+        <div class="r-bar" id="rb-abs" style="height:8px"></div>
+        <div class="r-lbl">Abstenção</div>
+      </div>
+    </div>
+    <div class="verdict" id="rVerdict"></div>
+  </div>
+
+</div>
+
+<!-- TICKER -->
+<div class="t-ticker">
+  <div class="t-ticker-label">📰 SWDL</div>
+  <div style="flex:1;overflow:hidden">
+    <div class="t-ticker-inner" id="tickerInner">
+      <span class="t-ticker-item">Bem-vindo ao SWDL 2025</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+  // ── Relógio ────────────────────────────────────────────────
+  setInterval(() => {
+    document.getElementById('clock').textContent =
+      new Date().toLocaleTimeString('pt-BR');
+  }, 1000);
+
+  // ── Cronômetro de debate ───────────────────────────────────
+  let debateSec     = 0;
+  let debateRunning = false;
+  let debateInterval= null;
+
+  function toggleDebate() {
+    debateRunning = !debateRunning;
+    const btn = document.getElementById('debateToggleBtn');
+    if (debateRunning) {
+      btn.textContent = '⏸ Pausar';
+      btn.classList.add('paused-btn');
+      document.getElementById('debateTime').classList.remove('paused');
+      debateInterval = setInterval(() => {
+        debateSec++;
+        renderDebateTime();
+      }, 1000);
+    } else {
+      btn.textContent = '▶ Continuar';
+      btn.classList.remove('paused-btn');
+      document.getElementById('debateTime').classList.add('paused');
+      clearInterval(debateInterval);
+    }
+  }
+
+  function resetDebate() {
+    clearInterval(debateInterval);
+    debateSec = 0; debateRunning = false;
+    const btn = document.getElementById('debateToggleBtn');
+    btn.textContent = '▶ Iniciar';
+    btn.classList.remove('paused-btn');
+    document.getElementById('debateTime').classList.remove('paused');
+    renderDebateTime();
+  }
+
+  function renderDebateTime() {
+    const h = String(Math.floor(debateSec / 3600)).padStart(2,'0');
+    const m = String(Math.floor((debateSec % 3600) / 60)).padStart(2,'0');
+    const s = String(debateSec % 60).padStart(2,'0');
+    document.getElementById('debateTime').textContent = `${h}:${m}:${s}`;
+  }
+
+  // ── Cronômetro de votação ──────────────────────────────────
+  const CIRC = 226; // 2*PI*36
+  let voteTimerInterval = null;
+  let voteRemaining     = 0;
+  let voteTotal         = 120;
+  let currentSession    = null;
+
+  function startVoteTimer(seconds) {
+    clearInterval(voteTimerInterval);
+    voteTotal     = seconds || 120;
+    voteRemaining = voteTotal;
+    renderVoteTimer();
+    voteTimerInterval = setInterval(() => {
+      if (voteRemaining > 0) { voteRemaining--; renderVoteTimer(); }
+      else clearInterval(voteTimerInterval);
+    }, 1000);
+  }
+
+  function renderVoteTimer() {
+    const mm  = String(Math.floor(voteRemaining / 60)).padStart(2,'0');
+    const ss  = String(voteRemaining % 60).padStart(2,'0');
+    document.getElementById('timerNum').textContent = `${mm}:${ss}`;
+    const pct    = voteTotal > 0 ? voteRemaining / voteTotal : 0;
+    const offset = CIRC * (1 - pct);
+    const arc    = document.getElementById('timerArc');
+    arc.style.strokeDashoffset = offset;
+    if      (voteRemaining <= 10) arc.style.stroke = 'var(--red-l)';
+    else if (voteRemaining <= 30) arc.style.stroke = '#E67E22';
+    else                          arc.style.stroke = 'var(--gold)';
+  }
+
+  // ── WebSocket ──────────────────────────────────────────────
+  const socket = io();
+  socket.emit('join_telao', {});
+
+  socket.on('vote_opened', (data) => { loadSession(data); });
+  socket.on('vote_update', (data) => {
+    if (currentSession && data.id === currentSession.id) renderVotes(data);
+  });
+  socket.on('vote_closed', (data) => {
+    if (currentSession && data.id === currentSession.id) showResult(data);
+  });
+
+  // ── Init: carrega estado atual ─────────────────────────────
+  async function init() {
+    try {
+      const res  = await fetch('/api/telao/estado');
+      const data = await res.json();
+      if (data.session && (!currentSession || currentSession.id !== data.session.id)) {
+        loadSession(data.session);
+      } else if (data.session && currentSession) {
+        // Só atualiza votos, não reinicia o timer
+        renderVotes(data.session);
+      }
+      if (data.ticker && data.ticker.length) buildTicker(data.ticker);
+    } catch(e) { console.warn('init error', e); }
+  }
+  init();
+  setInterval(init, 15000);
+
+  // ── Carrega sessão ─────────────────────────────────────────
+  function loadSession(session) {
+    currentSession = session;
+    show('voteScreen');
+    document.getElementById('qTitle').textContent = session.title || '—';
+    document.getElementById('qDesc').textContent  = session.description || '';
+    const ct = document.getElementById('committeeTag');
+    ct.textContent   = (session.committee || 'GERAL').toUpperCase();
+    ct.style.visibility = 'visible';
+    // Limpa listas
+    ['favor','contra','abstencao'].forEach(k => {
+      const el = document.getElementById('list-' + k);
+      if (el) el.innerHTML = '';
+    });
+    document.getElementById('cnt-favor').textContent     = '0';
+    document.getElementById('cnt-contra').textContent    = '0';
+    document.getElementById('cnt-abstencao').textContent = '0';
+    // Preenche votos existentes
+    if (session.votes) session.votes.forEach(addVote);
+    // Atualiza contadores
+    if (session.counts) updateCounts(session.counts);
+    // Inicia timer (só se não há timer em andamento para esta sessão)
+    startVoteTimer(session.duration_sec || 120);
+  }
+
+  // ── Renderiza votos (chamado no update) ────────────────────
+  function renderVotes(data) {
+    ['favor','contra','abstencao'].forEach(k => {
+      const el = document.getElementById('list-' + k);
+      if (el) el.innerHTML = '';
+    });
+    if (data.votes) data.votes.forEach(addVote);
+    if (data.counts) updateCounts(data.counts);
+  }
+
+  // ── Adiciona país à lista ──────────────────────────────────
+  function addVote(vote) {
+    const listEl = document.getElementById('list-' + vote.choice);
+    if (!listEl) return;
+    const item = document.createElement('div');
+    item.className = 't-country-item';
+    let flagHtml = '';
+    if (vote.flag_url && vote.flag_url.trim()) {
+      flagHtml = `<img class="t-flag-img" src="${vote.flag_url}"
+                       onerror="this.style.display='none'"
+                       alt="${vote.country}">`;
+    } else if (vote.flag) {
+      flagHtml = `<span class="t-flag-emoji">${vote.flag}</span>`;
+    } else {
+      flagHtml = `<span class="t-flag-emoji">🌍</span>`;
+    }
+    item.innerHTML = `${flagHtml}<span class="t-country-name">${vote.country || '?'}</span>`;
+    listEl.appendChild(item);
+  }
+
+  function updateCounts(c) {
+    document.getElementById('cnt-favor').textContent     = c.favor     || 0;
+    document.getElementById('cnt-contra').textContent    = c.contra    || 0;
+    document.getElementById('cnt-abstencao').textContent = c.abstencao || 0;
+  }
+
+  // ── Mostra resultado ───────────────────────────────────────
+  function showResult(data) {
+    clearInterval(voteTimerInterval);
+    currentSession = null;
+    show('resultScreen');
+    const c   = data.counts || {favor:0,contra:0,abstencao:0};
+    const max = Math.max(c.favor, c.contra, c.abstencao, 1);
+    const mH  = 150;
+    document.getElementById('rTitle').textContent   = data.title;
+    document.getElementById('r-favor').textContent  = c.favor;
+    document.getElementById('r-contra').textContent = c.contra;
+    document.getElementById('r-abs').textContent    = c.abstencao;
+    setTimeout(() => {
+      document.getElementById('rb-favor').style.height  = (c.favor    /max*mH)+'px';
+      document.getElementById('rb-contra').style.height = (c.contra   /max*mH)+'px';
+      document.getElementById('rb-abs').style.height    = (c.abstencao/max*mH)+'px';
+    }, 100);
+    const v = document.getElementById('rVerdict');
+    if      (c.favor > c.contra) { v.textContent='✅ Resolução Aprovada'; v.className='verdict v-ok'; }
+    else if (c.contra > c.favor) { v.textContent='❌ Resolução Rejeitada'; v.className='verdict v-no'; }
+    else                         { v.textContent='🤝 Empate'; v.className='verdict v-tie'; }
+
+    document.getElementById('committeeTag').style.visibility = 'hidden';
+    setTimeout(() => show('idleScreen'), 12000);
+  }
+
+  // ── Tela helper ───────────────────────────────────────────
+  function show(id) {
+    ['idleScreen','voteScreen','resultScreen'].forEach(s => {
+      document.getElementById(s).style.display = s === id
+        ? (s === 'voteScreen' ? 'flex' : 'flex') : 'none';
+    });
+  }
+
+  // ── Ticker ────────────────────────────────────────────────
+  function buildTicker(items) {
+    document.getElementById('tickerInner').innerHTML =
+      items.map(t => `<span class="t-ticker-item">${t}</span>
+                      <span class="t-ticker-sep">·</span>`).join('');
+  }
+</script>
+</body>
+</html>

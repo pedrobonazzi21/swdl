@@ -1,0 +1,93 @@
+{% extends "admin/base.html" %}
+{% block title %}Agenda{% endblock %}
+{% block page_title %}Gerenciar Agenda{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('admin.agenda_create') }}" class="btn btn-primary">+ Novo Item</a>
+{% endblock %}
+
+{% block content %}
+
+{% set status_labels = {
+  'now':    ('▶ Agora',    'badge-now'),
+  'next':   ('Próximo',    'badge-next'),
+  'done':   ('✓ Concluído','badge-done'),
+  'break':  ('☕ Intervalo','badge-break'),
+  'vote':   ('🗳️ Votação', 'badge-next'),
+  'crisis': ('🚨 Crise',   'badge-crisis'),
+  'open':   ('Abertura',   'badge-next'),
+} %}
+
+{% for day_num in [1, 2, 3] %}
+<div class="card" style="margin-bottom:20px">
+  <div class="card-header">
+    <span class="card-title">📅 Dia {{ day_num }}</span>
+  </div>
+  <div class="card-body" style="padding:0">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Hora</th>
+          <th>Atividade</th>
+          <th>Local</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in days[day_num] %}
+        <tr>
+          <td style="font-family:'DM Mono',monospace;font-size:13px;color:var(--gold);font-weight:600">
+            {{ item.start_time }}
+            {% if item.end_time %}<br><span style="color:var(--muted);font-size:11px">→ {{ item.end_time }}</span>{% endif %}
+          </td>
+          <td style="font-weight:600">
+            {{ item.title }}
+            {% if item.committee %}
+              <br><span class="text-muted">{{ item.committee.upper() }}</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ item.location or '—' }}</td>
+          <td>
+            {% set lbl = status_labels.get(item.status, (item.status, 'badge-next')) %}
+            <span class="badge {{ lbl[1] }}">{{ lbl[0] }}</span>
+          </td>
+          <td>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <!-- Marcar como Agora -->
+              <form method="POST"
+                    action="{{ url_for('admin.agenda_set_status', id=item.id, status='now') }}">
+                <button class="btn btn-primary btn-sm" type="submit"
+                        title="Marcar como 'Agora'">▶</button>
+              </form>
+              <!-- Marcar como Concluído -->
+              <form method="POST"
+                    action="{{ url_for('admin.agenda_set_status', id=item.id, status='done') }}">
+                <button class="btn btn-ghost btn-sm" type="submit"
+                        title="Marcar como concluído">✓</button>
+              </form>
+              <a href="{{ url_for('admin.agenda_edit', id=item.id) }}"
+                 class="btn btn-ghost btn-sm">Editar</a>
+              <form method="POST"
+                    action="{{ url_for('admin.agenda_delete', id=item.id) }}"
+                    onsubmit="return confirm('Deletar este item?')">
+                <button class="btn btn-danger btn-sm" type="submit">Del</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align:center;color:var(--muted);padding:20px">
+            Nenhum item para o Dia {{ day_num }}.
+            <a href="{{ url_for('admin.agenda_create') }}">Adicionar →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
+{% endblock %}

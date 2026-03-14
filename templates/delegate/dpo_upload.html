@@ -1,0 +1,178 @@
+{% extends "delegate/base.html" %}
+{% block title %}Enviar DPO{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">📄 Documento de Posição Oficial</h1>
+    <p class="page-sub">Envie o DPO do seu país antes do início do evento.</p>
+  </div>
+  <a href="{{ url_for('delegate.dashboard') }}" class="btn btn-ghost">← Voltar</a>
+</div>
+
+<div class="grid-2" style="align-items:start">
+
+  <!-- FORMULÁRIO -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">
+        {% if delegation.country_flag %}{{ delegation.country_flag }}{% endif %}
+        {{ delegation.country or 'Seu país' }}
+      </span>
+      {% if delegation.dpo_uploaded %}
+        <span style="background:rgba(30,123,69,.12);color:var(--green);
+                     font-size:10px;font-weight:700;letter-spacing:.08em;
+                     text-transform:uppercase;padding:4px 10px;border-radius:2px">
+          ✓ Enviado
+        </span>
+      {% endif %}
+    </div>
+    <div class="card-body">
+      {% if delegation.dpo_uploaded %}
+        <div style="text-align:center;padding:24px 0">
+          <div style="font-size:48px;margin-bottom:12px">✅</div>
+          <div style="font-family:'Playfair Display',serif;font-size:18px;
+                      font-weight:700;color:var(--navy);margin-bottom:8px">
+            DPO enviado com sucesso!
+          </div>
+          <div style="font-size:13px;color:var(--muted);max-width:300px;margin:0 auto 24px">
+            Nossa equipe irá revisar seu documento. Você pode substituí-lo até a data limite.
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin-bottom:24px">
+          <p style="font-size:12px;color:var(--muted);margin-bottom:16px">
+            Deseja substituir o documento?
+          </p>
+        </div>
+      {% endif %}
+
+      <form method="POST" enctype="multipart/form-data">
+        <div class="form-group" style="margin-bottom:20px">
+          <label style="display:block;font-size:10px;font-weight:700;
+                        letter-spacing:.09em;text-transform:uppercase;
+                        color:var(--navy);margin-bottom:8px">
+            Arquivo do DPO *
+          </label>
+
+          <!-- Drop zone -->
+          <label id="dropZone" style="display:flex;flex-direction:column;align-items:center;
+                 justify-content:center;gap:10px;
+                 border:2px dashed rgba(16,30,76,.2);border-radius:6px;
+                 padding:36px 24px;cursor:pointer;
+                 transition:border-color .2s,background .2s">
+            <span style="font-size:36px">📎</span>
+            <div style="text-align:center">
+              <div style="font-size:14px;font-weight:600;color:var(--navy)">
+                Arraste o arquivo aqui
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:3px">
+                ou clique para selecionar
+              </div>
+            </div>
+            <div id="fileName" style="font-family:'DM Mono',monospace;font-size:11px;
+                 color:var(--gold);display:none"></div>
+            <input type="file" name="dpo_file" id="dpoFile" accept=".pdf,.doc,.docx"
+                   required style="display:none">
+          </label>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px">
+            Formatos aceitos: PDF, DOC, DOCX · Máx. 16 MB
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-gold" style="width:100%">
+          📤 Enviar DPO
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- INSTRUÇÕES -->
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <span class="card-title">📝 O que é o DPO?</span>
+      </div>
+      <div class="card-body" style="font-size:13px;line-height:1.8;color:var(--muted)">
+        O <strong style="color:var(--navy)">Documento de Posição Oficial</strong> é um texto
+        de 1 a 2 páginas que descreve a posição do seu país em relação ao tema do comitê.
+        Ele deve conter:
+        <ul style="margin:12px 0 0 18px;display:flex;flex-direction:column;gap:6px">
+          <li>Contexto histórico do país sobre o tema</li>
+          <li>Posição oficial e argumentos do país</li>
+          <li>Propostas de resolução que o país apoia</li>
+          <li>Referências e fontes consultadas</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📅 Prazo e Formato</span>
+      </div>
+      <div class="card-body" style="font-size:13px;line-height:1.8;color:var(--muted)">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <span>🗓</span>
+            <div><strong style="color:var(--navy)">Prazo de entrega:</strong><br>
+            3 dias antes do evento</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <span>📏</span>
+            <div><strong style="color:var(--navy)">Tamanho:</strong><br>
+            1 a 2 páginas, fonte 12, espaçamento 1,5</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <span>🌐</span>
+            <div><strong style="color:var(--navy)">Idioma:</strong><br>
+            Português</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <span>📧</span>
+            <div><strong style="color:var(--navy)">Dúvidas:</strong><br>
+            <a href="mailto:swdl@sesi437.edu.br"
+               style="color:var(--navy);font-weight:600">swdl@sesi437.edu.br</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const dropZone = document.getElementById('dropZone');
+  const dpoFile  = document.getElementById('dpoFile');
+  const fileName = document.getElementById('fileName');
+
+  dpoFile.addEventListener('change', () => {
+    if (dpoFile.files[0]) {
+      fileName.textContent = '📎 ' + dpoFile.files[0].name;
+      fileName.style.display = 'block';
+      dropZone.style.borderColor = 'var(--gold)';
+      dropZone.style.background  = 'rgba(183,148,65,.04)';
+    }
+  });
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.style.borderColor = 'var(--gold)';
+    dropZone.style.background  = 'rgba(183,148,65,.04)';
+  });
+
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.style.borderColor = 'rgba(16,30,76,.2)';
+    dropZone.style.background  = '';
+  });
+
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dpoFile.files = e.dataTransfer.files;
+    if (dpoFile.files[0]) {
+      fileName.textContent = '📎 ' + dpoFile.files[0].name;
+      fileName.style.display = 'block';
+    }
+  });
+</script>
+
+{% endblock %}
