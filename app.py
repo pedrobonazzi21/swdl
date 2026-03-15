@@ -1,6 +1,10 @@
 # =============================================================
 #  SWDL — app.py
 # =============================================================
+import os
+if os.environ.get("FLASK_ENV") == "production":
+    import eventlet
+    eventlet.monkey_patch()
 
 from flask import Flask
 from extensions import db, login_manager, socketio
