@@ -50,15 +50,26 @@ def api_agenda():
 
 @api_bp.route('/agenda/agora')
 def api_agenda_now():
-    """Retorna a atividade atual e a próxima — usado pelo telão e card 'Agora'."""
-    current = AgendaItem.query.filter_by(status='now').first()
-    next_items = AgendaItem.query.filter_by(status='next').order_by(
-                 AgendaItem.order).all()
-    next_item = next_items[0] if next_items else None
+    """Retorna a atividade atual e a próxima — calcula pelo horário."""
+    from datetime import datetime
+    now_str = datetime.now().strftime('%H:%M')
+
+    items = AgendaItem.query.order_by(AgendaItem.order, AgendaItem.start_time).all()
+
+    current   = None
+    next_item = None
+
+    for item in items:
+        status = item.compute_status()
+        if status == 'now' and not current:
+            current = item
+        elif status == 'next' and not next_item:
+            next_item = item
 
     return jsonify({
-        'current': current.to_dict() if current else None,
+        'current': current.to_dict()   if current   else None,
         'next':    next_item.to_dict() if next_item else None,
+        'now':     now_str,
     })
 
 
