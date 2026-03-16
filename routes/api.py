@@ -23,18 +23,15 @@ def api_news():
     if category:  q = q.filter_by(category=category)
     if committee: q = q.filter_by(committee=committee)
     news = q.order_by(News.created_at.desc()).limit(limit).all()
+    return jsonify([n.to_dict() for n in news])
 
-    return jsonify([{
-        'id':        n.id,
-        'title':     n.title,
-        'body':      n.body,
-        'category':  n.category,
-        'committee': n.committee,
-        'is_crisis': n.is_crisis,
-        'image_url': n.image_url,
-        'time_ago':  n.time_ago(),
-        'created_at': n.created_at.isoformat(),
-    } for n in news])
+
+@api_bp.route('/noticias/<slug>')
+def api_news_detail(slug):
+    n = News.query.filter_by(slug=slug, published=True).first_or_404()
+    d = n.to_dict()
+    d['body'] = n.body  # inclui HTML completo
+    return jsonify(d)
 
 
 # ── AGENDA ─────────────────────────────────────────────────────
@@ -137,3 +134,11 @@ def api_flag():
 
 
 import urllib.parse
+
+
+# ── PÁGINA PÚBLICA DE NOTÍCIA ──────────────────────────────────
+@api_bp.route('/noticia/<slug>')
+def public_news_page(slug):
+    from flask import render_template
+    n = News.query.filter_by(slug=slug, published=True).first_or_404()
+    return render_template('public/news_detail.html', news=n)

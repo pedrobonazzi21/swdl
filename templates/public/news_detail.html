@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ news.title }} — SWDL</title>
+  <meta name="description" content="{{ news.excerpt or news.title }}">
+  <meta property="og:title"       content="{{ news.title }}">
+  <meta property="og:description" content="{{ news.excerpt or '' }}">
+  {% if news.cover_image %}
+  <meta property="og:image" content="{{ news.cover_image }}">
+  {% endif %}
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy:#101E4C; --gold:#B79441; --slate:#B1B5CB;
+      --offwhite:#F7F5F0; --white:#fff; --muted:#6B6F85;
+      --border:rgba(16,30,76,.1); --text:#1a1a2e;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'DM Sans',sans-serif;background:var(--offwhite);
+         color:var(--text);-webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+
+    /* ── NAVBAR ── */
+    .navbar{background:var(--navy);padding:0 40px;height:64px;
+            display:flex;align-items:center;justify-content:space-between;
+            position:sticky;top:0;z-index:100;
+            border-bottom:1px solid rgba(183,148,65,.2)}
+    .nav-logo{display:flex;align-items:center;gap:10px}
+    .nav-logo-badge{width:32px;height:32px;background:var(--gold);border-radius:4px;
+                    display:flex;align-items:center;justify-content:center;
+                    font-family:'Playfair Display',serif;font-size:13px;
+                    font-weight:900;color:var(--navy)}
+    .nav-logo-text{font-family:'DM Mono',monospace;font-size:11px;font-weight:700;
+                   letter-spacing:.1em;text-transform:uppercase;color:var(--white)}
+    .nav-back{font-size:12px;color:rgba(255,255,255,.5);
+              display:flex;align-items:center;gap:6px;
+              transition:color .2s}
+    .nav-back:hover{color:var(--white)}
+
+    /* ── HERO ── */
+    .article-hero{position:relative;background:var(--navy);overflow:hidden}
+    .article-hero-img{width:100%;height:420px;object-fit:cover;
+                      display:block;opacity:.5}
+    .article-hero-overlay{position:absolute;inset:0;
+                          background:linear-gradient(to top,var(--navy) 0%,transparent 60%)}
+    .article-hero-content{position:absolute;bottom:0;left:0;right:0;
+                          padding:48px 40px 40px;max-width:860px;margin:0 auto}
+    .article-no-img{padding:64px 40px 40px;max-width:860px;margin:0 auto}
+
+    /* ── CATEGORY BADGE ── */
+    .article-cat{display:inline-flex;align-items:center;gap:6px;
+                 font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+                 letter-spacing:.14em;text-transform:uppercase;
+                 padding:4px 12px;border-radius:2px;margin-bottom:14px}
+    .cat-crise   {background:rgba(192,57,43,.2);color:#E74C3C;border:1px solid rgba(192,57,43,.3)}
+    .cat-oficial {background:rgba(16,30,76,.3);color:var(--slate);border:1px solid rgba(177,181,203,.2)}
+    .cat-imprensa{background:rgba(30,123,69,.2);color:#27AE60;border:1px solid rgba(30,123,69,.3)}
+    .cat-votacao {background:rgba(183,148,65,.2);color:var(--gold);border:1px solid rgba(183,148,65,.3)}
+
+    .article-title{font-family:'Playfair Display',serif;
+                   font-size:clamp(26px,4vw,44px);font-weight:900;
+                   color:var(--white);line-height:1.15;margin-bottom:16px}
+    .article-meta{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+    .article-meta-item{font-family:'DM Mono',monospace;font-size:11px;
+                       color:rgba(255,255,255,.4)}
+
+    /* ── BODY ── */
+    .article-wrap{max-width:760px;margin:0 auto;padding:56px 40px 80px}
+
+    .article-excerpt{font-size:18px;line-height:1.7;color:var(--muted);
+                     margin-bottom:40px;padding-bottom:32px;
+                     border-bottom:1px solid var(--border);
+                     font-style:italic}
+
+    /* Quill content styles */
+    .article-body{font-size:16px;line-height:1.8;color:var(--text)}
+    .article-body h1,.article-body h2{font-family:'Playfair Display',serif;
+                                       font-weight:700;color:var(--navy);
+                                       margin:36px 0 14px}
+    .article-body h1{font-size:28px}
+    .article-body h2{font-size:22px}
+    .article-body h3{font-size:18px;font-weight:700;color:var(--navy);margin:28px 0 10px}
+    .article-body p{margin-bottom:18px}
+    .article-body strong{font-weight:700}
+    .article-body em{font-style:italic}
+    .article-body ul,.article-body ol{margin:0 0 18px 24px}
+    .article-body li{margin-bottom:6px}
+    .article-body blockquote{border-left:3px solid var(--gold);padding:12px 20px;
+                              margin:24px 0;background:rgba(183,148,65,.06);
+                              border-radius:0 4px 4px 0;font-style:italic;color:var(--muted)}
+    .article-body img{max-width:100%;border-radius:6px;margin:24px 0;
+                      box-shadow:0 8px 32px rgba(0,0,0,.1)}
+    .article-body a{color:var(--navy);text-decoration:underline}
+    .article-body a:hover{color:var(--gold)}
+
+    /* ── FOOTER ── */
+    .article-footer{background:var(--navy);padding:40px;text-align:center}
+    .article-footer-logo{font-family:'Playfair Display',serif;font-size:20px;
+                         font-weight:900;color:var(--white);margin-bottom:8px}
+    .article-footer-logo span{color:var(--gold)}
+    .article-footer-sub{font-size:13px;color:rgba(255,255,255,.4)}
+
+    @media(max-width:640px){
+      .navbar{padding:0 16px}
+      .article-hero-content,.article-no-img{padding:32px 20px 28px}
+      .article-wrap{padding:36px 20px 60px}
+      .article-hero-img{height:260px}
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="nav-logo">
+    <div class="nav-logo-badge">SW</div>
+    <div class="nav-logo-text">SWDL 2025</div>
+  </div>
+  <a href="/noticias.html" class="nav-back">← Voltar às notícias</a>
+</nav>
+
+<!-- HERO -->
+<div class="article-hero">
+  {% if news.cover_image %}
+    <img class="article-hero-img" src="{{ news.cover_image }}" alt="{{ news.title }}">
+    <div class="article-hero-overlay"></div>
+    <div class="article-hero-content">
+  {% else %}
+    <div class="article-no-img">
+  {% endif %}
+      <span class="article-cat cat-{{ news.category }}">
+        {% if news.category == 'crise' %}⚡ Crise
+        {% elif news.category == 'oficial' %}📋 Oficial
+        {% elif news.category == 'imprensa' %}📰 Imprensa
+        {% else %}🗳️ Votação{% endif %}
+      </span>
+      <h1 class="article-title">{{ news.title }}</h1>
+      <div class="article-meta">
+        <span class="article-meta-item">
+          {{ news.author.name if news.author else 'Equipe SWDL' }}
+        </span>
+        <span class="article-meta-item">·</span>
+        <span class="article-meta-item">
+          {{ news.created_at.strftime('%d/%m/%Y às %H:%M') }}
+        </span>
+        {% if news.committee and news.committee != 'geral' %}
+        <span class="article-meta-item">·</span>
+        <span class="article-meta-item">{{ news.committee.upper() }}</span>
+        {% endif %}
+      </div>
+  {% if news.cover_image %}
+    </div>
+  {% else %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- CORPO -->
+<div class="article-wrap">
+  {% if news.excerpt %}
+  <p class="article-excerpt">{{ news.excerpt }}</p>
+  {% endif %}
+  <div class="article-body">
+    {{ news.body | safe }}
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer class="article-footer">
+  <div class="article-footer-logo">SW<span>DL</span></div>
+  <div class="article-footer-sub">SESI CE-437 · Hortolândia · © 2025</div>
+</footer>
+
+</body>
+</html>

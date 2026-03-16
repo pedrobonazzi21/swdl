@@ -66,18 +66,21 @@ def news_list():
 @admin_required
 def news_create():
     if request.method == 'POST':
+        action    = request.form.get('action', 'draft')
+        published = (action == 'publish')
         news = News(
-            title      = request.form['title'],
-            body       = request.form['body'],
-            category   = request.form.get('category', 'oficial'),
-            committee  = request.form.get('committee', 'geral'),
-            is_crisis  = bool(request.form.get('is_crisis')),
-            published  = bool(request.form.get('published')),
-            author_id  = current_user.id,
+            title        = request.form['title'],
+            body         = request.form.get('body', ''),
+            excerpt      = request.form.get('excerpt', ''),
+            cover_image  = request.form.get('cover_image', ''),
+            category     = request.form.get('category', 'oficial'),
+            committee    = request.form.get('committee', 'geral'),
+            is_crisis    = bool(request.form.get('is_crisis')),
+            published    = published,
+            author_id    = current_user.id,
         )
-        db.session.add(news)
-        db.session.commit()
-        flash('Notícia publicada com sucesso!', 'success')
+        news.save()
+        flash('Notícia publicada!' if published else 'Salvo como rascunho.', 'success')
         return redirect(url_for('admin.news_list'))
     return render_template('admin/news_form.html', news=None)
 
@@ -88,14 +91,17 @@ def news_create():
 def news_edit(id):
     news = News.query.get_or_404(id)
     if request.method == 'POST':
-        news.title     = request.form['title']
-        news.body      = request.form['body']
-        news.category  = request.form.get('category', 'oficial')
-        news.committee = request.form.get('committee', 'geral')
-        news.is_crisis = bool(request.form.get('is_crisis'))
-        news.published = bool(request.form.get('published'))
-        db.session.commit()
-        flash('Notícia atualizada.', 'success')
+        action         = request.form.get('action', 'draft')
+        news.title       = request.form['title']
+        news.body        = request.form.get('body', '')
+        news.excerpt     = request.form.get('excerpt', '')
+        news.cover_image = request.form.get('cover_image', '')
+        news.category    = request.form.get('category', 'oficial')
+        news.committee   = request.form.get('committee', 'geral')
+        news.is_crisis   = bool(request.form.get('is_crisis'))
+        news.published   = (action == 'publish')
+        news.save()
+        flash('Notícia atualizada!', 'success')
         return redirect(url_for('admin.news_list'))
     return render_template('admin/news_form.html', news=news)
 
