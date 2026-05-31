@@ -2,9 +2,9 @@
 #  SWDL — app.py
 # =============================================================
 import os
-if os.environ.get("FLASK_ENV") == "production":
-    import eventlet
-    eventlet.monkey_patch()
+if os.environ.get('FLASK_ENV') == 'production':
+    from gevent import monkey
+    monkey.patch_all()
 
 from flask import Flask
 from extensions import db, login_manager, socketio
@@ -15,7 +15,6 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
-    # Inicializa extensões
     db.init_app(app)
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'
@@ -23,7 +22,6 @@ def create_app():
     CORS(app, resources={r"/api/*": {"origins": "*"}})
     socketio.init_app(app)
 
-    # Registra blueprints
     from routes.auth     import auth_bp
     from routes.delegate import delegate_bp
     from routes.admin    import admin_bp
@@ -36,7 +34,6 @@ def create_app():
     app.register_blueprint(delegate_bp)
     app.register_blueprint(vote_bp)
 
-    # Cria as tabelas se não existirem
     with app.app_context():
         db.create_all()
         _seed_admin(app)

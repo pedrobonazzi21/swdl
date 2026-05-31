@@ -3,7 +3,7 @@ services:
     name: swdl
     env: python
     buildCommand: pip install -r requirements.txt && python init_db.py
-    startCommand: gunicorn --worker-class eventlet -w 1 "app:create_app()" --bind 0.0.0.0:$PORT
+    startCommand: gunicorn --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker -w 1 "app:create_app()" --bind 0.0.0.0:$PORT
     envVars:
       - key: SECRET_KEY
         generateValue: true
