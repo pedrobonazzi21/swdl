@@ -1,47 +1,46 @@
 {% extends "admin/base.html" %}
-{% block title %}{{ 'Editar' if item else 'Novo' }} Item{% endblock %}
-{% block page_title %}{{ 'Editar Item da Agenda' if item else 'Novo Item da Agenda' }}{% endblock %}
+{% block title %}{{ 'Editar' if item else 'Nova' }} Atividade{% endblock %}
+{% block page_title %}{{ 'Editar' if item else 'Nova' }} Atividade{% endblock %}
 
 {% block topbar_actions %}
-  <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost">← Voltar</a>
+  <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost">← Agenda</a>
 {% endblock %}
 
 {% block content %}
-<div style="max-width:600px">
+<div style="max-width:640px">
   <div class="card">
     <div class="card-body">
+
       <form method="POST">
-        <div class="form-row">
-          <div class="form-group">
-            <label>Dia *</label>
-            <select name="day" required>
-              {% for d in [1,2,3] %}
-              <option value="{{ d }}" {{ 'selected' if item and item.day == d }}>Dia {{ d }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Ordem (posição na lista)</label>
-            <input type="number" name="order" min="0"
-                   value="{{ item.order if item else 0 }}">
-          </div>
+
+        <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+                    color:var(--navy);margin-bottom:12px;padding-bottom:8px;
+                    border-bottom:1px solid var(--border)">
+          Identificação
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label>Hora de Início *</label>
-            <input type="time" name="start_time" required
-                   value="{{ item.start_time if item else '' }}">
+            <label>Dia do Evento *</label>
+            <select name="day" required>
+              <option value="1" {{ 'selected' if item and item.day == 1 }}>Dia 1</option>
+              <option value="2" {{ 'selected' if item and item.day == 2 }}>Dia 2</option>
+              <option value="3" {{ 'selected' if item and item.day == 3 }}>Dia 3</option>
+            </select>
           </div>
           <div class="form-group">
-            <label>Hora de Término</label>
-            <input type="time" name="end_time"
-                   value="{{ item.end_time if item else '' }}">
+            <label>Data Real do Evento</label>
+            <input type="date" name="event_date"
+                   value="{{ item.event_date if item else '' }}"
+                   placeholder="2025-06-14">
+            <div style="font-size:11px;color:var(--muted);margin-top:4px">
+              Usado para detectar modo ao vivo vs arquivo
+            </div>
           </div>
         </div>
 
         <div class="form-group">
-          <label>Título da Atividade *</label>
+          <label>Título *</label>
           <input type="text" name="title" required
                  value="{{ item.title if item else '' }}"
                  placeholder="Ex: Sessão 1 — Moderated Caucus">
@@ -50,45 +49,83 @@
         <div class="form-group">
           <label>Descrição</label>
           <textarea name="description" rows="3"
-                    placeholder="Detalhes da atividade...">{{ item.description if item else '' }}</textarea>
+                    placeholder="Descrição da atividade...">{{ item.description if item else '' }}</textarea>
+        </div>
+
+        <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+                    color:var(--navy);margin:20px 0 12px;padding-bottom:8px;
+                    border-bottom:1px solid var(--border)">
+          Horário e Local
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label>Local / Sala</label>
-            <input type="text" name="location"
-                   value="{{ item.location if item else '' }}"
-                   placeholder="Ex: Salas de Comitê 1 a 6">
+            <label>Início *</label>
+            <input type="time" name="start_time" required
+                   value="{{ item.start_time if item else '' }}">
           </div>
           <div class="form-group">
-            <label>Comitê (se aplicável)</label>
-            <input type="text" name="committee"
-                   value="{{ item.committee if item else '' }}"
-                   placeholder="Ex: CS, MMA, Todos">
+            <label>Término</label>
+            <input type="time" name="end_time"
+                   value="{{ item.end_time if item else '' }}">
           </div>
+        </div>
+
+        <div class="form-group">
+          <label>Local</label>
+          <input type="text" name="location"
+                 value="{{ item.location if item else '' }}"
+                 placeholder="Ex: Auditório Central">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Comitê</label>
+            <select name="committee">
+              <option value="">Todos os comitês</option>
+              <option value="CS"     {{ 'selected' if item and item.committee == 'CS' }}>CS — Conselho de Segurança</option>
+              <option value="MMA"    {{ 'selected' if item and item.committee == 'MMA' }}>MMA — Meio Ambiente</option>
+              <option value="DHR"    {{ 'selected' if item and item.committee == 'DHR' }}>DHR — Direitos Humanos</option>
+              <option value="ECOSOC" {{ 'selected' if item and item.committee == 'ECOSOC' }}>ECOSOC</option>
+              <option value="DISEC"  {{ 'selected' if item and item.committee == 'DISEC' }}>DISEC — Desarmamento</option>
+              <option value="OMS"    {{ 'selected' if item and item.committee == 'OMS' }}>OMS — Saúde Global</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Ordem de exibição</label>
+            <input type="number" name="order" min="0"
+                   value="{{ item.order if item else 0 }}">
+          </div>
+        </div>
+
+        <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+                    color:var(--navy);margin:20px 0 12px;padding-bottom:8px;
+                    border-bottom:1px solid var(--border)">
+          Status
         </div>
 
         <div class="form-group">
           <label>Status</label>
           <select name="status">
-            {% for s, label in [
-              ('next','Próximo'),('now','▶ Agora'),('done','✓ Concluído'),
-              ('break','☕ Intervalo'),('vote','🗳️ Votação'),
-              ('crisis','🚨 Crise'),('open','Abertura')
-            ] %}
-            <option value="{{ s }}" {{ 'selected' if item and item.status == s }}>
-              {{ label }}
-            </option>
-            {% endfor %}
+            <option value="auto"   {{ 'selected' if not item or item.status == 'auto' }}>🤖 Automático (pelo horário)</option>
+            <option value="break"  {{ 'selected' if item and item.status == 'break' }}>☕ Intervalo</option>
+            <option value="vote"   {{ 'selected' if item and item.status == 'vote' }}>🗳️ Votação</option>
+            <option value="crisis" {{ 'selected' if item and item.status == 'crisis' }}>🚨 Crise</option>
+            <option value="award"  {{ 'selected' if item and item.status == 'award' }}>🏆 Premiação</option>
           </select>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">
+            💡 "Automático" detecta Agora / Próximo / Concluído pelo horário no dia do evento.
+            Fora do dia do evento, todos os itens aparecem como "Realizado" (modo arquivo).
+          </div>
         </div>
 
         <div style="display:flex;gap:8px;margin-top:8px">
           <button type="submit" class="btn btn-primary">
-            {{ '💾 Salvar' if item else '➕ Adicionar' }}
+            {{ '💾 Salvar' if item else '✅ Criar Atividade' }}
           </button>
           <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost">Cancelar</a>
         </div>
+
       </form>
     </div>
   </div>
