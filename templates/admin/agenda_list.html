@@ -1,93 +1,144 @@
 {% extends "admin/base.html" %}
 {% block title %}Agenda{% endblock %}
-{% block page_title %}Gerenciar Agenda{% endblock %}
+{% block page_title %}Agenda do Evento{% endblock %}
 
 {% block topbar_actions %}
-  <a href="{{ url_for('admin.agenda_create') }}" class="btn btn-primary">+ Novo Item</a>
+  <a href="{{ url_for('admin.agenda_create') }}" class="btn btn-primary">+ Nova Atividade</a>
 {% endblock %}
 
 {% block content %}
+<style>
+  .agenda-date-group { margin-bottom: 32px; }
+  .agenda-date-header {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 12px;
+  }
+  .agenda-date-badge {
+    background: var(--navy); color: var(--white);
+    font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: .1em; padding: 6px 14px; border-radius: 4px;
+  }
+  .agenda-date-line { flex: 1; height: 1px; background: var(--border); }
+  .agenda-date-count { font-size: 12px; color: var(--muted); }
 
-{% set status_labels = {
-  'now':    ('▶ Agora',    'badge-now'),
-  'next':   ('Próximo',    'badge-next'),
-  'done':   ('✓ Concluído','badge-done'),
-  'break':  ('☕ Intervalo','badge-break'),
-  'vote':   ('🗳️ Votação', 'badge-next'),
-  'crisis': ('🚨 Crise',   'badge-crisis'),
-  'open':   ('Abertura',   'badge-next'),
-} %}
+  .agenda-item-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; background: var(--white);
+    border: 1px solid var(--border); border-radius: 6px;
+    margin-bottom: 6px; cursor: grab; transition: box-shadow .2s, transform .2s;
+  }
+  .agenda-item-row:active { cursor: grabbing; }
+  .agenda-item-row.sortable-ghost {
+    opacity: .4; background: var(--offwhite);
+  }
+  .agenda-item-row.sortable-chosen {
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+    transform: scale(1.01);
+  }
 
-{% for day_num in [1, 2, 3] %}
-<div class="card" style="margin-bottom:20px">
-  <div class="card-header">
-    <span class="card-title">📅 Dia {{ day_num }}</span>
+  .drag-handle {
+    color: var(--border); cursor: grab; font-size: 16px;
+    flex-shrink: 0; padding: 0 4px;
+  }
+  .drag-handle:hover { color: var(--slate); }
+
+  .item-time {
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    font-weight: 700; color: var(--navy);
+    min-width: 80px; flex-shrink: 0;
+  }
+  .item-title { font-size: 14px; font-weight: 600; color: var(--navy); flex: 1; }
+  .item-meta  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+  .no-date-group { color: var(--muted); font-size: 13px; }
+</style>
+
+<!-- Agrupar por data -->
+{% set dates = [] %}
+{% for item in items %}
+  {% if item.event_date and item.event_date not in dates %}
+    {% set _ = dates.append(item.event_date) %}
+  {% endif %}
+{% endfor %}
+{% if '' not in dates %}
+  {% set _ = dates.append('') %}
+{% endif %}
+
+{% for d in dates | sort %}
+  {% set group = items | selectattr('event_date', 'equalto', d) | list %}
+  {% if group %}
+  <div class="agenda-date-group">
+    <div class="agenda-date-header">
+      {% if d %}
+        {% set parts = d.split('-') %}
+        {% set months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'] %}
+        <span class="agenda-date-badge">
+          {{ parts[2] }} {{ months[parts[1]|int - 1] }} {{ parts[0] }}
+        </span>
+      {% else %}
+        <span class="agenda-date-badge" style="background:var(--slate)">Sem data</span>
+      {% endif %}
+      <div class="agenda-date-line"></div>
+      <span class="agenda-date-count">{{ group|length }} atividade{{ 's' if group|length > 1 }}</span>
+    </div>
+
+    <div class="sortable-list" data-date="{{ d }}">
+      {% for item in group | sort(attribute='order') %}
+      <div class="agenda-item-row" data-id="{{ item.id }}">
+        <span class="drag-handle">⠿</span>
+        <div class="item-time">
+          {{ item.start_time }}{% if item.end_time %} – {{ item.end_time }}{% endif %}
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="item-title">{{ item.title }}</div>
+          <div class="item-meta">
+            {% if item.location %}📍 {{ item.location }}{% endif %}
+            {% if item.committee %} · {{ item.committee }}{% endif %}
+            {% if item.status != 'auto' %} · <strong>{{ item.status }}</strong>{% endif %}
+          </div>
+        </div>
+        <div class="item-actions">
+          <a href="{{ url_for('admin.agenda_edit', id=item.id) }}" class="btn btn-ghost btn-sm">✏️</a>
+          <form method="POST" action="{{ url_for('admin.agenda_delete', id=item.id) }}"
+                onsubmit="return confirm('Deletar?')">
+            <button class="btn btn-danger btn-sm" type="submit">Del</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
   </div>
-  <div class="card-body" style="padding:0">
-    <table class="admin-table">
-      <thead>
-        <tr>
-          <th>Hora</th>
-          <th>Atividade</th>
-          <th>Local</th>
-          <th>Status</th>
-          <th>Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in days[day_num] %}
-        <tr>
-          <td style="font-family:'DM Mono',monospace;font-size:13px;color:var(--gold);font-weight:600">
-            {{ item.start_time }}
-            {% if item.end_time %}<br><span style="color:var(--muted);font-size:11px">→ {{ item.end_time }}</span>{% endif %}
-          </td>
-          <td style="font-weight:600">
-            {{ item.title }}
-            {% if item.committee %}
-              <br><span class="text-muted">{{ item.committee.upper() }}</span>
-            {% endif %}
-          </td>
-          <td class="text-muted">{{ item.location or '—' }}</td>
-          <td>
-            {% set lbl = status_labels.get(item.status, (item.status, 'badge-next')) %}
-            <span class="badge {{ lbl[1] }}">{{ lbl[0] }}</span>
-          </td>
-          <td>
-            <div style="display:flex;gap:4px;flex-wrap:wrap">
-              <!-- Marcar como Agora -->
-              <form method="POST"
-                    action="{{ url_for('admin.agenda_set_status', id=item.id, status='now') }}">
-                <button class="btn btn-primary btn-sm" type="submit"
-                        title="Marcar como 'Agora'">▶</button>
-              </form>
-              <!-- Marcar como Concluído -->
-              <form method="POST"
-                    action="{{ url_for('admin.agenda_set_status', id=item.id, status='done') }}">
-                <button class="btn btn-ghost btn-sm" type="submit"
-                        title="Marcar como concluído">✓</button>
-              </form>
-              <a href="{{ url_for('admin.agenda_edit', id=item.id) }}"
-                 class="btn btn-ghost btn-sm">Editar</a>
-              <form method="POST"
-                    action="{{ url_for('admin.agenda_delete', id=item.id) }}"
-                    onsubmit="return confirm('Deletar este item?')">
-                <button class="btn btn-danger btn-sm" type="submit">Del</button>
-              </form>
-            </div>
-          </td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="5" style="text-align:center;color:var(--muted);padding:20px">
-            Nenhum item para o Dia {{ day_num }}.
-            <a href="{{ url_for('admin.agenda_create') }}">Adicionar →</a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
+  {% endif %}
 {% endfor %}
 
+{% if not items %}
+<div class="card">
+  <div class="card-body" style="text-align:center;color:var(--muted);padding:48px">
+    Nenhuma atividade cadastrada ainda.
+    <a href="{{ url_for('admin.agenda_create') }}">Criar primeira →</a>
+  </div>
+</div>
+{% endif %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+  document.querySelectorAll('.sortable-list').forEach(list => {
+    Sortable.create(list, {
+      handle: '.drag-handle',
+      animation: 180,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      onEnd: async (evt) => {
+        const items = [...list.querySelectorAll('.agenda-item-row')]
+          .map((el, i) => ({ id: parseInt(el.dataset.id), order: i }));
+        await fetch('/admin/agenda/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items })
+        });
+      }
+    });
+  });
+</script>
 {% endblock %}
