@@ -132,19 +132,20 @@ def agenda_list():
 def agenda_create():
     if request.method == 'POST':
         item = AgendaItem(
-            day         = int(request.form['day']),
+            event_date  = request.form.get('event_date', ''),
+            day         = 1,
             start_time  = request.form['start_time'],
             end_time    = request.form.get('end_time', ''),
             title       = request.form['title'],
             description = request.form.get('description', ''),
             location    = request.form.get('location', ''),
-            status      = request.form.get('status', 'next'),
+            status      = request.form.get('status', 'auto'),
             committee   = request.form.get('committee', ''),
             order       = int(request.form.get('order', 0)),
         )
         db.session.add(item)
         db.session.commit()
-        flash('Item de agenda adicionado!', 'success')
+        flash('Atividade adicionada!', 'success')
         return redirect(url_for('admin.agenda_list'))
     return render_template('admin/agenda_form.html', item=None)
 
@@ -155,17 +156,17 @@ def agenda_create():
 def agenda_edit(id):
     item = AgendaItem.query.get_or_404(id)
     if request.method == 'POST':
-        item.day         = int(request.form['day'])
+        item.event_date  = request.form.get('event_date', '')
         item.start_time  = request.form['start_time']
         item.end_time    = request.form.get('end_time', '')
         item.title       = request.form['title']
         item.description = request.form.get('description', '')
         item.location    = request.form.get('location', '')
-        item.status      = request.form.get('status', 'next')
+        item.status      = request.form.get('status', 'auto')
         item.committee   = request.form.get('committee', '')
         item.order       = int(request.form.get('order', 0))
         db.session.commit()
-        flash('Agenda atualizada.', 'success')
+        flash('Atividade atualizada!', 'success')
         return redirect(url_for('admin.agenda_list'))
     return render_template('admin/agenda_form.html', item=item)
 
