@@ -2,65 +2,11 @@
 {% block title %}Votação{% endblock %}
 
 {% block content %}
-<style>
-  /* ── CSS MANTIDO CONFORME O ORIGINAL ──────────────────── */
-  #votePopup {
-    position: fixed; inset: 0; z-index: 9000;
-    background: rgba(10,18,48,.85); backdrop-filter: blur(6px);
-    display: flex; align-items: center; justify-content: center;
-    opacity: 0; pointer-events: none;
-    transition: opacity .3s;
-  }
-  #votePopup.active { opacity: 1; pointer-events: all; }
-
-  .vote-modal {
-    background: var(--white); border-radius: 10px;
-    width: min(480px, 92vw); overflow: hidden;
-    box-shadow: 0 32px 80px rgba(0,0,0,.4);
-    transform: scale(.95) translateY(16px);
-    transition: transform .35s cubic-bezier(.22,1,.36,1);
-  }
-  #votePopup.active .vote-modal { transform: scale(1) translateY(0); }
-
-  .vote-modal-header { background: var(--navy); padding: 24px 28px; position: relative; overflow: hidden; }
-  .vote-modal-tag { font-family:'DM Mono',monospace; font-size:9px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); display:flex; align-items:center; gap:6px; margin-bottom:8px; position:relative; z-index:1; }
-  .vote-live-dot { width:6px; height:6px; border-radius:50%; background:var(--gold); animation: pulse-gold 1.2s infinite; }
-  .vote-modal-title { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; color:var(--white); line-height:1.2; position:relative; z-index:1; }
-  .vote-modal-desc { font-size:13px; color:var(--slate); margin-top:6px; position:relative; z-index:1; }
-
-  .vote-modal-body { padding: 24px 28px; }
-  .vote-options { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
-  .vote-option { display:flex; align-items:center; gap:14px; padding:14px 18px; border-radius:6px; cursor:pointer; border: 2px solid var(--border); transition: border-color .2s, background .2s, transform .15s; background: var(--white); }
-  .vote-option:hover { transform: translateX(4px); }
-  .vote-option.selected-favor     { border-color:var(--green); background:rgba(30,123,69,.05); }
-  .vote-option.selected-contra    { border-color:var(--red);   background:rgba(192,57,43,.05); }
-  .vote-option.selected-abstencao { border-color:var(--slate); background:rgba(177,181,203,.1); }
-  .vote-option-icon  { font-size:22px; flex-shrink:0; }
-  .vote-option-label { font-size:14px; font-weight:700; color:var(--navy); }
-  .vote-option-sub   { font-size:11px; color:var(--muted); margin-top:1px; }
-  .vote-option-check { margin-left:auto; width:20px; height:20px; border-radius:50%; border:2px solid var(--border); flex-shrink:0; transition: background .2s, border-color .2s; display:flex; align-items:center; justify-content:center; font-size:11px; color:transparent; }
-  .vote-option.selected-favor .vote-option-check     { background:var(--green); border-color:var(--green); color:white; }
-  .vote-option.selected-contra .vote-option-check    { background:var(--red);   border-color:var(--red);   color:white; }
-  .vote-option.selected-abstencao .vote-option-check { background:var(--slate); border-color:var(--slate); color:white; }
-
-  .btn-submit-vote { width:100%; background:var(--navy); color:var(--white); border:none; border-radius:4px; padding:14px; font-family:'DM Sans',sans-serif; font-weight:700; font-size:12px; letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
-  .btn-submit-vote:disabled { opacity:.5; cursor:not-allowed; }
-
-  .vote-done { text-align:center; padding:20px 0 4px; display:none; }
-  .vote-done-icon  { font-size:48px; margin-bottom:12px; }
-  .vote-done-title { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; color:var(--navy); margin-bottom:6px; }
-
-  @keyframes pulse-gold { 0%,100% { opacity:1; } 50% { opacity:.7; } }
-</style>
-
-<div id="data-container" data-voted='{{ voted_ids | tojson | default([]) }}' style="display:none;"></div>
-
 <div id="votePopup">
   <div class="vote-modal">
     <div class="vote-modal-header">
       <div class="vote-modal-tag"><span class="vote-live-dot"></span> Votação em andamento</div>
-      <div class="vote-modal-title" id="popupTitle">Carregando...</div>
-      <div class="vote-modal-desc" id="popupDesc"></div>
+      <div class="vote-modal-title" id="popupTitle">A carregar...</div>
     </div>
     <div class="vote-modal-body">
       <div class="vote-options" id="voteOptions">
@@ -69,69 +15,81 @@
         <div class="vote-option" onclick="selectVote('abstencao', this)">🤝 <div><div class="vote-option-label">Abstenção</div></div><div class="vote-option-check">✓</div></div>
       </div>
       <button id="submitVoteBtn" class="btn-submit-vote" disabled onclick="submitVote()">Confirmar Voto</button>
-      <div class="vote-done" id="voteDone">
-        <div class="vote-done-icon" id="voteDoneIcon">✅</div>
-        <div class="vote-done-title" id="voteDoneTitle">Voto computado!</div>
+      <div class="vote-done" id="voteDone" style="display:none;">
+        <div class="vote-done-title">Voto computado com sucesso!</div>
       </div>
     </div>
   </div>
 </div>
 
+<div id="data-container" data-voted='{{ voted_ids | tojson | default([]) }}' style="display:none;"></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 <script>
   const socket = io();
-  const container = document.getElementById('data-container');
-  const votedSessionIds = new Set(JSON.parse(container.dataset.voted || '[]'));
-
+  const votedSessionIds = new Set(JSON.parse(document.getElementById('data-container').dataset.voted || '[]'));
   let currentSessionId = null;
-  let selectedChoice   = null;
+  let selectedChoice = null;
 
-  socket.on('connect', () => { 
-    socket.emit('join_delegates', {}); 
-  });
+  // 1. Conexão e sincronização
+  socket.on('connect', () => { socket.emit('join_delegates', {}); });
 
-  // Evento para quando uma nova votação é aberta pelo admin
+  // 2. Ouvir abertura de votações
   socket.on('vote_opened', (data) => {
     if (data && !votedSessionIds.has(data.id)) {
-      openVotePopup(data.id, data.title, data.description || '');
+      openVotePopup(data.id, data.title);
     }
   });
 
-  // Evento para carregar votações que já estavam abertas ao entrar na página
   socket.on('open_sessions', (sessions) => {
     sessions.forEach(s => {
-      if (!votedSessionIds.has(s.id)) {
-        openVotePopup(s.id, s.title, s.description || '');
-      }
+      if (!votedSessionIds.has(s.id)) openVotePopup(s.id, s.title);
     });
   });
 
-  function openVotePopup(id, title, desc) {
+  function openVotePopup(id, title) {
     currentSessionId = id;
     document.getElementById('popupTitle').textContent = title;
-    document.getElementById('popupDesc').textContent  = desc || '';
     document.getElementById('votePopup').classList.add('active');
   }
 
   function selectVote(choice, el) {
     selectedChoice = choice;
-    document.querySelectorAll('.vote-option').forEach(o => o.className = 'vote-option');
+    document.querySelectorAll('.vote-option').forEach(o => o.classList.remove('selected-favor', 'selected-contra', 'selected-abstencao'));
     el.classList.add('selected-' + choice);
     document.getElementById('submitVoteBtn').disabled = false;
   }
 
+  // 3. Envio do voto com tratamento de erro
   async function submitVote() {
-    const res = await fetch('/api/votar', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: currentSessionId, choice: selectedChoice })
-    });
-    const data = await res.json();
-    if (data.ok) {
+    const btn = document.getElementById('submitVoteBtn');
+    btn.disabled = true;
+    btn.textContent = 'A enviar...';
+
+    try {
+      const response = await fetch('/api/votar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: currentSessionId, choice: selectedChoice })
+      });
+      
+      const result = await response.json();
+      
+      if (result.ok) {
         document.getElementById('voteOptions').style.display = 'none';
-        document.getElementById('submitVoteBtn').style.display = 'none';
+        btn.style.display = 'none';
         document.getElementById('voteDone').style.display = 'block';
-        setTimeout(() => location.reload(), 2000);
+        setTimeout(() => location.reload(), 1500);
+      } else {
+        alert("Erro: " + (result.message || "Não foi possível registar o voto."));
+        btn.disabled = false;
+        btn.textContent = 'Confirmar Voto';
+      }
+    } catch (error) {
+      console.error("Erro na rede:", error);
+      alert("Falha de conexão. Tente novamente.");
+      btn.disabled = false;
+      btn.textContent = 'Confirmar Voto';
     }
   }
 </script>
