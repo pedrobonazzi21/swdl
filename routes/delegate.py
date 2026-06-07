@@ -10,10 +10,11 @@ from extensions import db
 from models.delegation  import Delegation
 from models.news        import News
 from models.agenda      import AgendaItem
+# Importando modelos de votação necessários
+from models.vote        import VoteSession, Vote 
 import os
 
 delegate_bp = Blueprint('delegate', __name__)
-
 
 def delegate_required(f):
     """Só delegados com login ativo."""
@@ -26,7 +27,6 @@ def delegate_required(f):
             abort(403)
         return f(*args, **kwargs)
     return decorated
-
 
 # ── DASHBOARD ──────────────────────────────────────────────────
 @delegate_bp.route('/delegado')
@@ -46,6 +46,20 @@ def dashboard():
                            current_item=current_item,
                            next_item=next_item)
 
+# ── PÁGINA DE VOTAÇÃO (Corrigindo erro 500) ────────────────────
+@delegate_bp.route('/delegado/votar')
+@login_required
+@delegate_required
+def vote_page():
+    delegation = Delegation.query.filter_by(user_id=current_user.id).first()
+    # Busca votações abertas e IDs que o delegado já respondeu
+    open_sessions = VoteSession.query.filter_by(status='open').all()
+    voted_ids = [v.session_id for v in Vote.query.filter_by(delegation_id=delegation.id).all()]
+    
+    return render_template('delegate/vote_page.html', 
+                           open_sessions=open_sessions, 
+                           voted_ids=voted_ids,
+                           delegation=delegation)
 
 # ── ACEITE DA DESIGNAÇÃO ───────────────────────────────────────
 @delegate_bp.route('/delegado/aceitar', methods=['POST'])
@@ -61,7 +75,6 @@ def accept_delegation():
     db.session.commit()
     flash(f'Você aceitou a designação como {delegation.country}! Bem-vindo ao {delegation.committee.upper() if delegation.committee else "comitê"}.', 'success')
     return redirect(url_for('delegate.dashboard'))
-
 
 # ── UPLOAD DO DPO ──────────────────────────────────────────────
 @delegate_bp.route('/delegado/dpo', methods=['GET', 'POST'])
@@ -79,14 +92,12 @@ def dpo_upload():
             flash('Selecione um arquivo para enviar.', 'error')
             return redirect(url_for('delegate.dpo_upload'))
 
-        # Valida extensão
         allowed = {'pdf', 'doc', 'docx'}
         ext = file.filename.rsplit('.', 1)[-1].lower()
         if ext not in allowed:
             flash('Formato inválido. Envie PDF, DOC ou DOCX.', 'error')
             return redirect(url_for('delegate.dpo_upload'))
 
-        # Salva o arquivo
         from flask import current_app
         upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], 'dpos')
         os.makedirs(upload_dir, exist_ok=True)
@@ -105,7 +116,6 @@ def dpo_upload():
         return redirect(url_for('delegate.dashboard'))
 
     return render_template('delegate/dpo_upload.html', delegation=delegation)
-
 
 # ── TROCA DE SENHA ─────────────────────────────────────────────
 @delegate_bp.route('/delegado/senha', methods=['GET', 'POST'])
@@ -135,7 +145,6 @@ def change_password():
 
     return render_template('delegate/change_password.html',
                            error=error, success=success)
-
 
 # ── TOGGLE ANIMAÇÃO ────────────────────────────────────────────
 @delegate_bp.route('/delegado/toggle-animacao', methods=['POST'])
