@@ -11,6 +11,7 @@ from models.inscription import Inscription
 from models.delegation  import Delegation
 from models.user        import User
 from datetime import datetime
+from extensions import socketio
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -24,6 +25,26 @@ def admin_required(f):
             abort(403)
         return f(*args, **kwargs)
     return decorated
+
+
+@admin_bp.route('/delegacoes/<int:id>/presenca/<status>', methods=['POST'])
+@login_required
+@admin_required
+def set_presence(id, status):
+    # status esperados: 'ausente', 'presente', 'votante'
+    deleg = Delegation.query.get_or_404(id)
+    
+    deleg.presence_status = status
+    db.session.commit()
+    
+    # EMISSÃO VIA SOCKET: Avisa o telão em tempo real
+    socketio.emit('presenca_update', {
+        'id': deleg.id,
+        'status': status,
+        'country': deleg.country
+    })
+    
+    return {'status': 'success', 'new_status': status}
 
 
 # ── DASHBOARD HOME ─────────────────────────────────────────────
@@ -166,7 +187,7 @@ def agenda_edit(id):
         item.committee   = request.form.get('committee', '')
         item.order       = int(request.form.get('order', 0))
         db.session.commit()
-        flash('Atividade atualizada!', 'success')
+        flash('Atividade updated!', 'success')
         return redirect(url_for('admin.agenda_list'))
     return render_template('admin/agenda_form.html', item=item)
 
@@ -190,7 +211,6 @@ def agenda_set_status(id, status):
     allowed = ('now', 'next', 'done', 'break', 'vote', 'crisis', 'open')
     if status not in allowed:
         abort(400)
-    # Se marcando como 'now', remove 'now' dos outros
     if status == 'now':
         AgendaItem.query.filter_by(status='now').update({'status': 'done'})
     item = AgendaItem.query.get_or_404(id)
@@ -235,7 +255,6 @@ def inscription_approve(id):
     ins.reviewed_at = datetime.utcnow()
     ins.reviewed_by = current_user.id
 
-    # Cria delegação vazia (país será designado depois)
     if not ins.delegation:
         deleg = Delegation(inscription_id=ins.id)
         db.session.add(deleg)
@@ -295,7 +314,6 @@ def delegation_assign(id):
 @login_required
 @admin_required
 def crisis_activate():
-    # Em produção: salvar mensagem no DB ou cache e fazer push via WebSocket
     message = request.form.get('message', 'Crise diplomática ativada.')
     flash(f'Banner de crise ativado: "{message}"', 'warning')
     return redirect(url_for('admin.dashboard'))
@@ -327,21 +345,20 @@ def delegation_create_credentials(id):
 
     ins = deleg.inscription
 
-    # Verifica se já tem conta
     existing = User.query.filter_by(email=ins.email, role='delegate').first()
     if existing:
         flash(f'Delegado {ins.name} já possui credenciais.', 'info')
         return redirect(url_for('admin.delegations_list'))
 
-    # Gera senha padrão: primeiros 4 chars do nome + ano
+    # Linha Atualizada: Ano configurado para 2026
     import re
     first_name = re.sub(r'[^a-zA-Z]', '', ins.name.split()[0]).lower()[:4]
-    password   = f'{first_name}2025'
+    password   = f'{first_name}2026'
 
     user = User(name=ins.name, email=ins.email, role='delegate')
     user.set_password(password)
     db.session.add(user)
-    db.session.flush()  # garante o user.id
+    db.session.flush()
 
     deleg.user_id = user.id
     db.session.commit()
@@ -368,12 +385,11 @@ def seed_test_delegate():
     from models.delegation  import Delegation
     from datetime import datetime
 
-    # Evita duplicata
+    # Linha Atualizada: Ano configurado para 2026
     if User.query.filter_by(email='delegado@teste.com').first():
-        flash('Delegado de teste já existe! Login: delegado@teste.com / teste2025', 'info')
+        flash('Delegado de teste já existe! Login: delegado@teste.com / teste2026', 'info')
         return redirect(url_for('admin.delegations_list'))
 
-    # 1. Inscrição
     ins = Inscription(
         name         = 'Ana Silva (Teste)',
         email        = 'delegado@teste.com',
@@ -389,13 +405,12 @@ def seed_test_delegate():
     db.session.add(ins)
     db.session.flush()
 
-    # 2. Usuário
+    # Linha Atualizada: Ano configurado para 2026
     user = User(name='Ana Silva (Teste)', email='delegado@teste.com', role='delegate')
-    user.set_password('teste2025')
+    user.set_password('teste2026')
     db.session.add(user)
     db.session.flush()
 
-    # 3. Delegação com país designado
     deleg = Delegation(
         inscription_id = ins.id,
         user_id        = user.id,
@@ -409,7 +424,8 @@ def seed_test_delegate():
     db.session.add(deleg)
     db.session.commit()
 
-    flash('✅ Delegado de teste criado! Login: delegado@teste.com / teste2025', 'success')
+    # Linha Atualizada: Ano configurado para 2026
+    flash('✅ Delegado de teste criado! Login: delegado@teste.com / teste2026', 'success')
     return redirect(url_for('admin.delegations_list'))
 
 
@@ -439,15 +455,13 @@ def delegate_create():
         flag_url   = request.form.get('flag_url', '').strip()
         committee  = request.form.get('committee', '').strip()
 
-        # Valida e-mail único
         if User.query.filter_by(email=email).first():
             error = f'Já existe um usuário com o e-mail {email}.'
         else:
-            # Gera senha: primeiros 4 chars do primeiro nome + 2025
+            # Linha Atualizada: Ano configurado para 2026
             first = re.sub(r'[^a-zA-Z]', '', name.split()[0]).lower()[:4]
-            password = f'{first}2025'
+            password = f'{first}2026'
 
-            # Cria inscrição já aprovada
             ins = Inscription(
                 name         = name,
                 email        = email,
@@ -459,13 +473,11 @@ def delegate_create():
             )
             db.session.add(ins)
 
-            # Cria usuário
             user = User(name=name, email=email, role='delegate')
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
 
-            # Cria delegação já com país
             deleg = Delegation(
                 inscription_id = ins.id,
                 user_id        = user.id,
@@ -486,3 +498,51 @@ def delegate_create():
             return redirect(url_for('admin.delegate_create'))
 
     return render_template('admin/delegate_create.html', error=error)
+
+
+# ══════════════════════════════════════════════════════════════
+#  NOVO: CONTROLE DE TELA DA CHAMADA PÚBLICA
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/chamada', methods=['GET'])
+@login_required
+@admin_required
+def chamada_panel():
+    """Painel onde o admin faz a chamada."""
+    committee_filter = request.args.get('committee', 'all')
+    q = Delegation.query.filter(Delegation.country != None)
+    
+    if committee_filter != 'all':
+        q = q.filter_by(committee=committee_filter)
+        
+    delegations = q.order_by(Delegation.country).all()
+    return render_template('admin/chamada.html', 
+                           delegations=delegations, 
+                           committee_filter=committee_filter)
+
+
+@admin_bp.route('/chamada/controlar-tela', methods=['POST'])
+@login_required
+@admin_required
+def chamada_control_screen():
+    """Força o telão a renderizar a grade da chamada ou voltar para o idle."""
+    data = request.get_json() or {}
+    action = data.get('action')  # 'show' ou 'hide'
+    
+    if action == 'show':
+        # Busca o status completo de presença atual de todas as delegações
+        delegations = Delegation.query.filter(Delegation.country != None).order_by(Delegation.country).all()
+        lista_paises = [{
+            'id': d.id,
+            'country': d.country,
+            'flag': d.country_flag,
+            'flag_url': d.flag_url,
+            'status': d.presence_status or 'ausente',
+            'committee': d.committee
+        } for d in delegations]
+        
+        socketio.emit('chamada_screen', {'action': 'show', 'countries': lista_paises}, broadcast=True)
+    else:
+        socketio.emit('chamada_screen', {'action': 'hide'}, broadcast=True)
+        
+    return {'status': 'success'}

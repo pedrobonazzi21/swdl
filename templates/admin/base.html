@@ -289,7 +289,6 @@
 <body>
 <div class="admin-wrap">
 
-  <!-- ── SIDEBAR ──────────────────────────────────────────── -->
   <aside class="sidebar">
     <div class="sidebar-logo">
       <div class="sidebar-logo-badge">SW</div>
@@ -334,8 +333,14 @@
       </li>
       <li>
         <a href="{{ url_for('admin.delegations_list') }}"
-           class="{{ 'active' if 'delegation' in request.endpoint }}">
+           class="{{ 'active' if 'delegation' in request.endpoint and 'chamada' not in request.endpoint }}">
           <span class="nav-icon">🌍</span> Delegações
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.chamada_panel', committee='all') }}"
+           class="{{ 'active' if 'chamada' in request.endpoint }}">
+          <span class="nav-icon">⏱️</span> Chamada & Quórum
         </a>
       </li>
       <li>
@@ -377,7 +382,6 @@
     </div>
   </aside>
 
-  <!-- ── MAIN ─────────────────────────────────────────────── -->
   <main class="admin-main">
     <div class="admin-topbar">
       <div class="admin-topbar-title">{% block page_title %}{% endblock %}</div>
@@ -385,7 +389,6 @@
     </div>
 
     <div class="admin-body">
-      <!-- Flash messages -->
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           <div class="flash-list">
