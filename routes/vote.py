@@ -109,3 +109,12 @@ def api_submit_vote():
 @socketio.on('join_telao')
 def on_join_telao(data):
     join_room('telao')
+
+@socketio.on('join_delegates')
+def on_join_delegates(data):
+    join_room('all_delegates')
+    # Opcional: já envia as sessões abertas ao conectar
+    open_sessions = VoteSession.query.filter_by(status='open').all()
+    if open_sessions:
+        # Envia apenas para este cliente que acabou de conectar
+        emit('open_sessions', [s.to_dict() for s in open_sessions])
