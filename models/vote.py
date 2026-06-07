@@ -4,7 +4,6 @@
 from extensions import db
 from datetime import datetime
 
-
 class VoteSession(db.Model):
     __tablename__ = 'vote_sessions'
 
@@ -18,10 +17,12 @@ class VoteSession(db.Model):
     closed_at    = db.Column(db.DateTime)
     created_by   = db.Column(db.Integer, db.ForeignKey('users.id'))
 
+    # Relacionamento com votos
     votes = db.relationship('Vote', backref='session', lazy=True,
                             cascade='all, delete-orphan')
 
     def count(self):
+        """Conta os votos por tipo."""
         favor     = sum(1 for v in self.votes if v.choice == 'favor')
         contra    = sum(1 for v in self.votes if v.choice == 'contra')
         abstencao = sum(1 for v in self.votes if v.choice == 'abstencao')
@@ -29,18 +30,22 @@ class VoteSession(db.Model):
                 'total': len(self.votes)}
 
     def vote_details(self):
-        """Retorna lista de votos com dados da delegação."""
+        """Retorna lista de votos com dados da delegação, evitando duplicidade."""
         from models.delegation import Delegation
         details = []
+        seen = set() # Filtro para garantir unicidade
+        
         for v in self.votes:
-            d = Delegation.query.get(v.delegation_id)
-            details.append({
-                'choice':    v.choice,
-                'country':   d.country   if d else '?',
-                'flag':      d.country_flag if d else '',
-                'flag_url':  d.flag_url  if d else '',
-                'voted_at':  v.voted_at.isoformat(),
-            })
+            if v.delegation_id not in seen:
+                d = Delegation.query.get(v.delegation_id)
+                details.append({
+                    'choice':    v.choice,
+                    'country':   d.country   if d else '?',
+                    'flag':      d.country_flag if d else '',
+                    'flag_url':  d.flag_url  if d else '',
+                    'voted_at':  v.voted_at.isoformat(),
+                })
+                seen.add(v.delegation_id)
         return details
 
     def to_dict(self):
@@ -81,4 +86,3 @@ class Vote(db.Model):
             'choice':        self.choice,
             'voted_at':      self.voted_at.isoformat(),
         }
-    
