@@ -292,3 +292,14 @@ def api_telao_estado():
             'votantes': votantes
         }
     })
+
+# routes/vote.py
+from flask import Blueprint, render_template
+
+# O nome do blueprint deve ser 'vote' para coincidir com o import em app.py
+vote_bp = Blueprint('vote', __name__)
+
+@vote_bp.route('/telao')
+def telao():
+    # O arquivo telao.html deve estar na pasta /templates na raiz do projeto
+    return render_template('telao.html')
