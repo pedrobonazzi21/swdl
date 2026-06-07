@@ -3,7 +3,7 @@
 
 {% block content %}
 <style>
-  /* ── POPUP DE VOTAÇÃO (Mantido conforme original) ──────────────────── */
+  /* ── CSS MANTIDO CONFORME O ORIGINAL ──────────────────── */
   #votePopup {
     position: fixed; inset: 0; z-index: 9000;
     background: rgba(10,18,48,.85); backdrop-filter: blur(6px);
@@ -80,20 +80,30 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 <script>
   const socket = io();
-  
-  // Lê o dado de forma segura
   const container = document.getElementById('data-container');
   const votedSessionIds = new Set(JSON.parse(container.dataset.voted || '[]'));
-
-  socket.on('connect', () => { socket.emit('join_delegates', {}); });
 
   let currentSessionId = null;
   let selectedChoice   = null;
 
+  socket.on('connect', () => { 
+    socket.emit('join_delegates', {}); 
+  });
+
+  // Evento para quando uma nova votação é aberta pelo admin
   socket.on('vote_opened', (data) => {
     if (data && !votedSessionIds.has(data.id)) {
       openVotePopup(data.id, data.title, data.description || '');
     }
+  });
+
+  // Evento para carregar votações que já estavam abertas ao entrar na página
+  socket.on('open_sessions', (sessions) => {
+    sessions.forEach(s => {
+      if (!votedSessionIds.has(s.id)) {
+        openVotePopup(s.id, s.title, s.description || '');
+      }
+    });
   });
 
   function openVotePopup(id, title, desc) {
@@ -117,7 +127,12 @@
       body: JSON.stringify({ session_id: currentSessionId, choice: selectedChoice })
     });
     const data = await res.json();
-    if (data.ok) location.reload();
+    if (data.ok) {
+        document.getElementById('voteOptions').style.display = 'none';
+        document.getElementById('submitVoteBtn').style.display = 'none';
+        document.getElementById('voteDone').style.display = 'block';
+        setTimeout(() => location.reload(), 2000);
+    }
   }
 </script>
 {% endblock %}

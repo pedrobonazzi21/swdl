@@ -75,6 +75,10 @@ def vote_create():
     if request.method == 'POST':
         session = VoteSession(title=request.form['title'], status='open', created_by=current_user.id)
         db.session.add(session); db.session.commit()
+        
+        # ATUALIZAÇÃO: Emitindo alerta de nova votação para todos os delegados[cite: 8]
+        socketio.emit('vote_opened', session.to_dict(), room='all_delegates')
+        
         return redirect(url_for('vote.vote_list'))
     return render_template('admin/vote_form.html')
 
@@ -100,8 +104,6 @@ def vote_delete(id):
     flash('Votação deletada.', 'success')
     return redirect(url_for('vote.vote_list'))
 
-# ... (restante das rotas de API e WebSockets permanecem iguais)
-
 # ══════════════════════════════════════════════════════════════
 #  WEBSOCKETS
 # ══════════════════════════════════════════════════════════════
@@ -112,6 +114,7 @@ def on_join_telao(data):
 @socketio.on('join_delegates')
 def on_join_delegates(data):
     join_room('all_delegates')
+    # ATUALIZAÇÃO: Envia sessões abertas automaticamente ao conectar[cite: 8]
     open_sessions = VoteSession.query.filter_by(status='open').all()
     if open_sessions:
         emit('open_sessions', [s.to_dict() for s in open_sessions])
