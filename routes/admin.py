@@ -216,7 +216,7 @@ def agenda_set_status(id, status):
     item = AgendaItem.query.get_or_404(id)
     item.status = status
     db.session.commit()
-    flash(f'Status atualizado para "{status}".', 'success')
+    flash(f'Status updated para "{status}".', 'success')
     return redirect(url_for('admin.agenda_list'))
 
 
@@ -350,7 +350,6 @@ def delegation_create_credentials(id):
         flash(f'Delegado {ins.name} já possui credenciais.', 'info')
         return redirect(url_for('admin.delegations_list'))
 
-    # Linha Atualizada: Ano configurado para 2026
     import re
     first_name = re.sub(r'[^a-zA-Z]', '', ins.name.split()[0]).lower()[:4]
     password   = f'{first_name}2026'
@@ -385,7 +384,6 @@ def seed_test_delegate():
     from models.delegation  import Delegation
     from datetime import datetime
 
-    # Linha Atualizada: Ano configurado para 2026
     if User.query.filter_by(email='delegado@teste.com').first():
         flash('Delegado de teste já existe! Login: delegado@teste.com / teste2026', 'info')
         return redirect(url_for('admin.delegations_list'))
@@ -405,7 +403,6 @@ def seed_test_delegate():
     db.session.add(ins)
     db.session.flush()
 
-    # Linha Atualizada: Ano configurado para 2026
     user = User(name='Ana Silva (Teste)', email='delegado@teste.com', role='delegate')
     user.set_password('teste2026')
     db.session.add(user)
@@ -424,7 +421,6 @@ def seed_test_delegate():
     db.session.add(deleg)
     db.session.commit()
 
-    # Linha Atualizada: Ano configurado para 2026
     flash('✅ Delegado de teste criado! Login: delegado@teste.com / teste2026', 'success')
     return redirect(url_for('admin.delegations_list'))
 
@@ -458,7 +454,6 @@ def delegate_create():
         if User.query.filter_by(email=email).first():
             error = f'Já existe um usuário com o e-mail {email}.'
         else:
-            # Linha Atualizada: Ano configurado para 2026
             first = re.sub(r'[^a-zA-Z]', '', name.split()[0]).lower()[:4]
             password = f'{first}2026'
 
@@ -541,8 +536,10 @@ def chamada_control_screen():
             'committee': d.committee
         } for d in delegations]
         
-        socketio.emit('chamada_screen', {'action': 'show', 'countries': lista_paises}, broadcast=True)
+        # CORREÇÃO: broadcast=True removido
+        socketio.emit('chamada_screen', {'action': 'show', 'countries': lista_paises})
     else:
-        socketio.emit('chamada_screen', {'action': 'hide'}, broadcast=True)
+        # CORREÇÃO: broadcast=True removido
+        socketio.emit('chamada_screen', {'action': 'hide'})
         
     return {'status': 'success'}
