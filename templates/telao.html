@@ -450,8 +450,7 @@
   
   // CONFIGURAÇÃO: Se estiver no localhost usa vazio, caso contrário aponta para o Render
   const RENDER_BACKEND_URL = "https://SUA-API-NO-RENDER.onrender.com"; // 👈 Substitua aqui!
-  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-  const socket = io(isLocal ? "" : RENDER_BACKEND_URL, {
+const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname.startsWith("192.168.") || window.location.hostname.startsWith("10.");  const socket = io(isLocal ? "" : RENDER_BACKEND_URL, {
     transports: ['websocket']
   });
 

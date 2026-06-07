@@ -271,22 +271,24 @@ def api_open_sessions():
 #  TELÃO — página pública de projeção
 # ══════════════════════════════════════════════════════════════
 
-@vote_bp.route('/telao')
-def telao():
-    """Página de projeção — sem login, aberta no projetor."""
-    return render_template('telao.html')
-
-
 @vote_bp.route('/api/telao/estado')
 def api_telao_estado():
-    """Estado atual para o telão: sessão aberta + votos + ticker."""
+    """Estado atual para o telão: sessão aberta + votos + ticker + quorum."""
     from models.news import News
     session = VoteSession.query.filter_by(status='open')\
                                .order_by(VoteSession.created_at.desc()).first()
     news    = News.query.filter_by(published=True)\
                         .order_by(News.created_at.desc()).limit(6).all()
 
+    # Busca o quórum atualizado para enviar ao telão
+    presentes = Delegation.query.filter_by(status='presente').count()
+    votantes  = Delegation.query.filter_by(status='votante').count()
+
     return jsonify({
         'session': session.to_dict() if session else None,
         'ticker':  [n.title for n in news],
+        'quorum': {
+            'presentes': presentes,
+            'votantes': votantes
+        }
     })
