@@ -194,8 +194,7 @@
                   font-size:clamp(20px,3vw,36px);font-weight:700;
                   color:var(--white);text-align:center;max-width:800px;line-height:1.2}
     .result-bars{display:flex;gap:48px;align-items:flex-end}
-    .result-col{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
-    .result-num{font-family:'Playfair Display',serif;
+    .result-col { text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }    .result-num{font-family:'Playfair Display',serif;
                 font-size:clamp(56px,10vw,110px);font-weight:900;line-height:1}
     .result-bar{width:120px;border-radius:6px 6px 0 0;
                 transition:height 1.4s cubic-bezier(.22,1,.36,1);min-height:6px;
@@ -217,6 +216,18 @@
     .v-ok{background:rgba(46,204,113,.15);color:var(--green-l);border:1px solid rgba(46,204,113,.4);box-shadow:0 0 30px rgba(46,204,113,.1)}
     .v-no{background:rgba(231,76,60,.15);color:var(--red-l);border:1px solid rgba(231,76,60,.4);box-shadow:0 0 30px rgba(231,76,60,.1)}
     .v-tie{background:rgba(138,144,170,.15);color:var(--slate);border:1px solid rgba(138,144,170,.3)}
+
+    /* ──── ESTILOS DA GRADE DE CHAMADA (NOVO) ──── */
+    #chamadaScreen::-webkit-scrollbar{display:none}
+    .t-chamada-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:14px;width:100%;padding:10px 20px}
+    .t-chamada-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:6px;border:1px solid var(--border);background:rgba(6,13,32,0.5);transition:all 0.25s ease;animation:itemIn .4s cubic-bezier(.22,1,.36,1) both}
+    .t-chamada-card.c-presente{border-color:var(--green-l);background:rgba(46,204,113,0.07)}
+    .t-chamada-card.c-votante{border-color:var(--gold);background:rgba(201,168,76,0.07)}
+    .t-chamada-card.c-ausente{opacity:0.35;border-color:rgba(255,255,255,0.04)}
+    .t-chamada-status-dot{width:8px;height:8px;border-radius:50%;margin-left:auto;flex-shrink:0}
+    .c-presente .t-chamada-status-dot{background:var(--green-l);box-shadow:0 0 8px var(--green-l)}
+    .c-votante .t-chamada-status-dot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+    .c-ausente .t-chamada-status-dot{background:var(--slate)}
 
     /* Flash de alerta */
     #screenFlash{position:fixed;inset:0;z-index:9999;background:var(--red-l);
@@ -251,7 +262,7 @@
     <div class="t-committee-pill" id="committeeTag">GERAL</div>
   </div>
   <div style="display:flex;align-items:center;gap:16px">
-    <!-- NOVO: Contadores Rápidos do Quórum da Chamada -->
+    <!-- Contadores Rápidos do Quórum da Chamada -->
     <div id="quorumHeader" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.05em;color:var(--slate);background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);padding:4px 12px;border-radius:4px;display:flex;gap:12px;">
       <span>P: <strong id="q-presentes" style="color:var(--green-l)">0</strong></span>
       <span style="opacity:0.3">|</span>
@@ -362,6 +373,15 @@
     <div class="result-verdict" id="rVerdict"></div>
   </div>
 
+  <!-- TELA DA GRADE DE CHAMADA EM TEMPO REAL (NOVO) -->
+  <div id="chamadaScreen" style="position:absolute;inset:0;display:none;flex-direction:column;padding:30px;overflow-y:auto;">
+    <div style="text-align:center;margin-bottom:20px;position:relative;z-index:1;">
+      <div class="result-eyebrow" style="letter-spacing:0.25em;color:var(--gold)">Chamada de Delegados</div>
+      <h2 style="font-family:'Playfair Display',serif;font-size:26px;color:var(--white);margin-top:4px;">Status de Presença das Delegações</h2>
+    </div>
+    <div class="t-chamada-grid" id="chamadaGrid"></div>
+  </div>
+
 </div>
 
 <div class="t-ticker">
@@ -424,27 +444,74 @@
   function startVoteTimer(secs){clearInterval(voteInterval);voteTotal=secs||120;voteRem=voteTotal;renderVoteTimer();voteInterval=setInterval(()=>{if(voteRem>0){voteRem--;renderVoteTimer();}else clearInterval(voteInterval);},1000);}
   function renderVoteTimer(){const mm=String(Math.floor(voteRem/60)).padStart(2,'0');const ss=String(voteRem%60).padStart(2,'0');document.getElementById('timerNum').textContent=`${mm}:${ss}`;const arc=document.getElementById('timerArc');arc.style.strokeDashoffset=CIRC*(1-voteRem/voteTotal);if(voteRem<=10)arc.style.stroke='var(--red-l)';else if(voteRem<=30)arc.style.stroke='#E67E22';else arc.style.stroke='var(--gold)';}
 
-  // WEBSOCKET
-  const socket=io();socket.emit('join_telao',{});
+  // ══════════════════════════════════════════════════════════════
+  //  CONFIGURAÇÃO DO WEBSOCKET
+  // ══════════════════════════════════════════════════════════════
+  
+  // CONFIGURAÇÃO: Se estiver no localhost usa vazio, caso contrário aponta para o Render
+  const RENDER_BACKEND_URL = "https://SUA-API-NO-RENDER.onrender.com"; // 👈 Substitua aqui!
+  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  const socket = io(isLocal ? "" : RENDER_BACKEND_URL, {
+    transports: ['websocket']
+  });
+
+  socket.emit('join_telao',{});
   socket.on('vote_opened',(data)=>loadSession(data));
   socket.on('vote_update',(data)=>{if(currentSession&&data.id===currentSession.id)renderVotes(data);});
   socket.on('vote_closed',(data)=>{if(currentSession&&data.id===currentSession.id)showResult(data);});
 
-  // NOVO: Ouvinte para atualizações de presença em tempo real vindas do admin
+  // Ouvinte para atualizações de presença em tempo real vindas do admin
   socket.on('presenca_update',(data)=>{
-    // Recarrega os dados de quórum vindos do estado geral do app
     syncStateOnly();
+  });
+
+  // OUVINTE DO TELÃO DA CHAMADA (NOVO)
+  socket.on('chamada_screen', (data) => {
+    console.log("Comando da chamada recebido do backend:", data);
+    if (data.action === 'show') {
+      show('chamadaScreen');
+      const grid = document.getElementById('chamadaGrid');
+      grid.innerHTML = '';
+      
+      if (data.countries) {
+        data.countries.forEach(c => {
+          const card = document.createElement('div');
+          card.className = `t-chamada-card c-${c.status}`;
+          
+          let flag = '';
+          if(c.flag_url && c.flag_url.trim()) {
+            flag = `<img class="t-flag-img" src="${c.flag_url}" onerror="this.style.display='none'" alt="">`;
+          } else if(c.flag) {
+            flag = `<span class="t-flag-emoji">${c.flag}</span>`;
+          } else {
+            flag = `<span class="t-flag-emoji">🌍</span>`;
+          }
+          
+          card.innerHTML = `
+            ${flag}
+            <div style="display:flex;flex-direction:column;min-width:0;">
+              <span class="t-country-name" style="font-size:14px;margin:0;">${c.country}</span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--slate);text-transform:uppercase;">${c.status}</span>
+            </div>
+            <div class="t-chamada-status-dot"></div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+    } else {
+      show('idleScreen');
+    }
   });
 
   async function init(){
     try{
-      const res=await fetch('/api/telao/estado');
+      const endpoint = isLocal ? '/api/telao/estado' : `${RENDER_BACKEND_URL}/api/telao/estado`;
+      const res=await fetch(endpoint);
       const data=await res.json();
       if(data.session&&(!currentSession||currentSession.id!==data.session.id))loadSession(data.session);
       else if(data.session&&currentSession)renderVotes(data.session);
       if(data.ticker&&data.ticker.length)buildTicker(data.ticker);
       
-      // Atualiza os contadores do quórum iniciais (caso venham na rota do estado)
       if(data.quorum) {
         document.getElementById('q-presentes').textContent = data.quorum.presentes || 0;
         document.getElementById('q-votantes').textContent = data.quorum.votantes || 0;
@@ -452,10 +519,10 @@
     }catch(e){}
   }
 
-  // Função auxiliar rápida para sincronizar o estado sem reconstruir a sessão de voto ativa
   async function syncStateOnly() {
     try {
-      const res=await fetch('/api/telao/estado');
+      const endpoint = isLocal ? '/api/telao/estado' : `${RENDER_BACKEND_URL}/api/telao/estado`;
+      const res=await fetch(endpoint);
       const data=await res.json();
       if(data.quorum) {
         document.getElementById('q-presentes').textContent = data.quorum.presentes || 0;
@@ -468,7 +535,6 @@
 
   function loadSession(session){currentSession=session;show('voteScreen');document.getElementById('qTitle').textContent=session.title||'—';document.getElementById('qDesc').textContent=session.description||'';const ct=document.getElementById('committeeTag');ct.textContent=(session.committee||'GERAL').toUpperCase();ct.style.display='block';['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';const cnt=document.getElementById('cnt-'+k);if(cnt)cnt.textContent='0';});if(session.votes)session.votes.forEach(addVoteItemInitial);if(session.counts)updateCounts(session.counts);startVoteTimer(session.duration_sec||120);}
   
-  // CORREÇÃO: Função dedicada para o loop inicial sem validação de diff
   function addVoteItemInitial(vote) {
     const listEl=document.getElementById('list-'+vote.choice);
     if(!listEl)return;
@@ -484,7 +550,6 @@
     listEl.appendChild(item);
   }
 
-  // OTIMIZAÇÃO: Renderização Inteligente dos Votos (Evita o Flicker geral na tela)
   function renderVotes(data){
     const novosIds=new Set();
     if(data.votes){
@@ -494,7 +559,6 @@
         addOrUpdateVote(vote, votoId);
       });
     }
-    // Remove suavemente da tela quem mudou de estado ou cancelou
     document.querySelectorAll('.t-country-item').forEach(item=>{
       if(!novosIds.has(item.id)) item.remove();
     });
@@ -506,7 +570,6 @@
     if(!listEl)return;
     let item=document.getElementById(votoId);
     if(!item){
-      // Só cria se for novo na tela (dispara animação CSS itemIn nativamente)
       item=document.createElement('div');
       item.className='t-country-item';
       item.id=votoId;
@@ -519,7 +582,6 @@
       const cnt=document.getElementById('cnt-'+vote.choice);
       if(cnt){cnt.style.transform='scale(1.3)';setTimeout(()=>cnt.style.transform='scale(1)',200);}
     } else {
-      // Se ele já existe mas mudou de bancada (ex: mudou de Contra para Favor), move sem destruir
       if(item.parentElement!==listEl){
         listEl.appendChild(item);
       }
@@ -527,8 +589,11 @@
   }
 
   function updateCounts(c){document.getElementById('cnt-favor').textContent=c.favor||0;document.getElementById('cnt-contra').textContent=c.contra||0;document.getElementById('cnt-abstencao').textContent=c.abstencao||0;}
-  function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abstencao/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
-  function show(id){['idleScreen','voteScreen','resultScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
+  function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abs/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
+  
+  // CORREÇÃO: show(id) agora engloba a 'chamadaScreen'
+  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
+  
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
 </script>
 </body>
