@@ -82,30 +82,3 @@ class Vote(db.Model):
             'voted_at':      self.voted_at.isoformat(),
         }
     
-# ══════════════════════════════════════════════════════════════
-#  PÁGINA DE VOTAÇÃO DO DELEGADO
-# ══════════════════════════════════════════════════════════════
-
-@vote_bp.route('/delegado/votar')
-@login_required
-def delegate_vote_page():
-    # Verifica se o usuário tem permissão de delegado
-    if current_user.role != 'delegate': 
-        return redirect(url_for('auth.delegate_login'))
-    
-    # Busca a delegação vinculada ao usuário logado
-    delegation = Delegation.query.filter_by(user_id=current_user.id).first()
-    
-    # Busca apenas votações que estão com status 'open'
-    open_sessions = VoteSession.query.filter_by(status='open').all()
-    
-    # Cria um conjunto (set) de IDs de sessões que o delegado já votou 
-    # para desabilitar o botão na interface (bloqueia voto duplo)
-    voted_ids = set()
-    if delegation:
-        voted_ids = {v.session_id for v in Vote.query.filter_by(delegation_id=delegation.id).all()}
-    
-    return render_template('delegate/vote_page.html', 
-                           delegation=delegation, 
-                           open_sessions=open_sessions, 
-                           voted_ids=voted_ids)
