@@ -1,5 +1,5 @@
 # =============================================================
-#  SWDL — app.py
+#   SWDL — app.py
 # =============================================================
 import os
 if os.environ.get('FLASK_ENV') == 'production':
@@ -19,8 +19,12 @@ def create_app():
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Faça login para acessar esta área.'
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
-    socketio.init_app(app)
+    
+    # CORREÇÃO: Libera CORS para todas as rotas da aplicação (evita bloqueios no telão)
+    CORS(app, resources={r"/*": {"origins": "*"}})
+    
+    # CORREÇÃO: Inicializa o SocketIO permitindo origens cruzadas (WebSocket sem erro de bloqueio)
+    socketio.init_app(app, cors_allowed_origins="*")
 
     from routes.auth     import auth_bp
     from routes.delegate import delegate_bp
