@@ -520,26 +520,33 @@ def chamada_panel():
 @login_required
 @admin_required
 def chamada_control_screen():
-    """Força o telão a renderizar a grade da chamada ou voltar para o idle."""
-    data = request.get_json() or {}
-    action = data.get('action')  # 'show' ou 'hide'
-    
-    if action == 'show':
-        # Busca o status completo de presença atual de todas as delegações
-        delegations = Delegation.query.filter(Delegation.country != None).order_by(Delegation.country).all()
-        lista_paises = [{
-            'id': d.id,
-            'country': d.country,
-            'flag': d.country_flag,
-            'flag_url': d.flag_url,
-            'status': d.presence_status or 'ausente',
-            'committee': d.committee
-        } for d in delegations]
+    """Força o telão a renderizar a grade da chamada ou voltar para o idle com diagnóstico de erro."""
+    from flask import jsonify
+    try:
+        data = request.get_json() or {}
+        action = data.get('action')  # 'show' ou 'hide'
         
-        # CORREÇÃO: broadcast=True removido
-        socketio.emit('chamada_screen', {'action': 'show', 'countries': lista_paises})
-    else:
-        # CORREÇÃO: broadcast=True removido
-        socketio.emit('chamada_screen', {'action': 'hide'})
-        
-    return {'status': 'success'}
+        if action == 'show':
+            # Busca o status completo de presença atual de todas as delegações
+            delegations = Delegation.query.filter(Delegation.country != None).order_by(Delegation.country).all()
+            
+            lista_paises = []
+            for d in delegations:
+                lista_paises.append({
+                    'id': d.id,
+                    'country': d.country,
+                    'flag': getattr(d, 'country_flag', ''),
+                    'flag_url': getattr(d, 'flag_url', ''),
+                    'status': getattr(d, 'presence_status', 'ausente') or 'ausente',
+                    'committee': d.committee
+                })
+            
+            socketio.emit('chamada_screen', {'action': 'show', 'countries': lista_paises})
+        else:
+            socketio.emit('chamada_screen', {'action': 'hide'})
+            
+        return jsonify({'status': 'success'})
+
+    except Exception as e:
+        # Se o Python quebrar, ele vai capturar o motivo real e devolver como JSON estruturado!
+        return jsonify({'status': 'error', 'python_error': str(e)}), 500
