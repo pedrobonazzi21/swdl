@@ -82,7 +82,7 @@
     /* MAIN */
     .t-main{flex:1;position:relative;overflow:hidden}
 
-    /* IDLE — dramático */
+    /* IDLE */
     #idleScreen{position:absolute;inset:0;display:flex;flex-direction:column;
                 align-items:center;justify-content:center}
     #idleScreen::before{content:'';position:absolute;inset:0;pointer-events:none;
@@ -194,7 +194,8 @@
                   font-size:clamp(20px,3vw,36px);font-weight:700;
                   color:var(--white);text-align:center;max-width:800px;line-height:1.2}
     .result-bars{display:flex;gap:48px;align-items:flex-end}
-    .result-col { text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }    .result-num{font-family:'Playfair Display',serif;
+    .result-col { text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .result-num{font-family:'Playfair Display',serif;
                 font-size:clamp(56px,10vw,110px);font-weight:900;line-height:1}
     .result-bar{width:120px;border-radius:6px 6px 0 0;
                 transition:height 1.4s cubic-bezier(.22,1,.36,1);min-height:6px;
@@ -217,7 +218,7 @@
     .v-no{background:rgba(231,76,60,.15);color:var(--red-l);border:1px solid rgba(231,76,60,.4);box-shadow:0 0 30px rgba(231,76,60,.1)}
     .v-tie{background:rgba(138,144,170,.15);color:var(--slate);border:1px solid rgba(138,144,170,.3)}
 
-    /* ──── ESTILOS DA GRADE DE CHAMADA (NOVO) ──── */
+    /* GRADE DE CHAMADA */
     #chamadaScreen::-webkit-scrollbar{display:none}
     .t-chamada-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));gap:14px;width:100%;padding:10px 20px}
     .t-chamada-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:6px;border:1px solid var(--border);background:rgba(6,13,32,0.5);transition:all 0.25s ease;animation:itemIn .4s cubic-bezier(.22,1,.36,1) both}
@@ -256,13 +257,12 @@
 <header class="t-header">
   <div class="t-logo">
     <div class="t-logo-badge">SW</div>
-    <div class="t-logo-text">SWDL <span>Sesi World Diplomacy League · 2026</span></div>
+    <div class="t-logo-text">SWDL <span>SWDL · 2026</span></div>
   </div>
   <div class="t-header-center">
     <div class="t-committee-pill" id="committeeTag">GERAL</div>
   </div>
   <div style="display:flex;align-items:center;gap:16px">
-    <!-- Contadores Rápidos do Quórum da Chamada -->
     <div id="quorumHeader" style="font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.05em;color:var(--slate);background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);padding:4px 12px;border-radius:4px;display:flex;gap:12px;">
       <span>P: <strong id="q-presentes" style="color:var(--green-l)">0</strong></span>
       <span style="opacity:0.3">|</span>
@@ -303,7 +303,7 @@
     <div class="idle-content">
       <div class="idle-eyebrow">Edição 2026</div>
       <div class="idle-logo-big">SWDL</div>
-      <div class="idle-subtitle">SESI World Diplomacy League</div>
+      <div class="idle-subtitle">SWDL</div>
       <div class="idle-status"><span class="idle-pulse"></span> Aguardando votação</div>
     </div>
   </div>
@@ -373,7 +373,6 @@
     <div class="result-verdict" id="rVerdict"></div>
   </div>
 
-  <!-- TELA DA GRADE DE CHAMADA EM TEMPO REAL (NOVO) -->
   <div id="chamadaScreen" style="position:absolute;inset:0;display:none;flex-direction:column;padding:30px;overflow-y:auto;">
     <div style="text-align:center;margin-bottom:20px;position:relative;z-index:1;">
       <div class="result-eyebrow" style="letter-spacing:0.25em;color:var(--gold)">Chamada de Delegados</div>
@@ -445,12 +444,14 @@
   function renderVoteTimer(){const mm=String(Math.floor(voteRem/60)).padStart(2,'0');const ss=String(voteRem%60).padStart(2,'0');document.getElementById('timerNum').textContent=`${mm}:${ss}`;const arc=document.getElementById('timerArc');arc.style.strokeDashoffset=CIRC*(1-voteRem/voteTotal);if(voteRem<=10)arc.style.stroke='var(--red-l)';else if(voteRem<=30)arc.style.stroke='#E67E22';else arc.style.stroke='var(--gold)';}
 
   // ══════════════════════════════════════════════════════════════
-  //  CONFIGURAÇÃO DO WEBSOCKET
+  //  CONFIGURAÇÃO DINÂMICA DO WEBSOCKET
   // ══════════════════════════════════════════════════════════════
   
-  // CONFIGURAÇÃO: Se estiver no localhost usa vazio, caso contrário aponta para o Render
-  const RENDER_BACKEND_URL = "https://SUA-API-NO-RENDER.onrender.com"; // 👈 Substitua aqui!
-const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname.startsWith("192.168.") || window.location.hostname.startsWith("10.");  const socket = io(isLocal ? "" : RENDER_BACKEND_URL, {
+  // Captura o domínio atual dinamicamente (corrige o erro sem precisar travar URLs fixas)
+  const RENDER_BACKEND_URL = window.location.origin; 
+  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  
+  const socket = io(isLocal ? "" : RENDER_BACKEND_URL, {
     transports: ['websocket']
   });
 
@@ -459,12 +460,10 @@ const isLocal = window.location.hostname === "localhost" || window.location.host
   socket.on('vote_update',(data)=>{if(currentSession&&data.id===currentSession.id)renderVotes(data);});
   socket.on('vote_closed',(data)=>{if(currentSession&&data.id===currentSession.id)showResult(data);});
 
-  // Ouvinte para atualizações de presença em tempo real vindas do admin
   socket.on('presenca_update',(data)=>{
     syncStateOnly();
   });
 
-  // OUVINTE DO TELÃO DA CHAMADA (NOVO)
   socket.on('chamada_screen', (data) => {
     console.log("Comando da chamada recebido do backend:", data);
     if (data.action === 'show') {
@@ -590,7 +589,6 @@ const isLocal = window.location.hostname === "localhost" || window.location.host
   function updateCounts(c){document.getElementById('cnt-favor').textContent=c.favor||0;document.getElementById('cnt-contra').textContent=c.contra||0;document.getElementById('cnt-abstencao').textContent=c.abstencao||0;}
   function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abs/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
   
-  // CORREÇÃO: show(id) agora engloba a 'chamadaScreen'
   function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
   
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
