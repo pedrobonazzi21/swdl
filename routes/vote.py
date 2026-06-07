@@ -24,7 +24,7 @@ def _broadcast_results(session_id):
         socketio.emit('vote_update', data, room='telao')
 
 # ══════════════════════════════════════════════════════════════
-#  TELÃO (A ROTA QUE ESTAVA DANDO 404)
+#  TELÃO
 # ══════════════════════════════════════════════════════════════
 @vote_bp.route('/telao')
 def telao():
@@ -149,10 +149,15 @@ def api_telao_estado():
     from models.news import News
     session = VoteSession.query.filter_by(status='open').order_by(VoteSession.created_at.desc()).first()
     news = News.query.filter_by(published=True).order_by(News.created_at.desc()).limit(6).all()
+    
+    # Ajuste para contar apenas delegações distintas e evitar duplicidade
+    presentes = Delegation.query.filter_by(status='presente').distinct(Delegation.id).count()
+    votantes  = Delegation.query.filter_by(status='votante').distinct(Delegation.id).count()
+    
     return jsonify({
         'session': session.to_dict() if session else None,
         'ticker':  [n.title for n in news],
-        'quorum': {'presentes': Delegation.query.filter_by(status='presente').count(), 'votantes': Delegation.query.filter_by(status='votante').count()}
+        'quorum': {'presentes': presentes, 'votantes': votantes}
     })
 
 # ══════════════════════════════════════════════════════════════
