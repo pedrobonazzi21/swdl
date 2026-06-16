@@ -117,15 +117,12 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Comitê</label>
+            <label>Tema / Debate</label>
             <select name="committee">
-              <option value="geral"  {{ 'selected' if (not news or news.committee=='geral')  }}>Geral</option>
-              <option value="cs"     {{ 'selected' if (news and news.committee=='cs')     }}>CS</option>
-              <option value="mma"    {{ 'selected' if (news and news.committee=='mma')    }}>MMA</option>
-              <option value="dhr"    {{ 'selected' if (news and news.committee=='dhr')    }}>DHR</option>
-              <option value="ecosoc" {{ 'selected' if (news and news.committee=='ecosoc') }}>ECOSOC</option>
-              <option value="disec"  {{ 'selected' if (news and news.committee=='disec')  }}>DISEC</option>
-              <option value="oms"    {{ 'selected' if (news and news.committee=='oms')    }}>OMS</option>
+              <option value="geral" {{ 'selected' if (not news or news.committee=='geral') }}>Geral</option>
+              {% for t in available_themes %}
+              <option value="{{ t.name }}" {{ 'selected' if (news and news.committee==t.name) }}>{{ t.name }}</option>
+              {% endfor %}
             </select>
           </div>
           <div class="form-group" style="margin-bottom:0">

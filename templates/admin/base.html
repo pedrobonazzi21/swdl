@@ -356,6 +356,12 @@
           <span class="nav-icon">📋</span> Chamada
         </a>
       </li>
+      <li>
+        <a href="{{ url_for('admin.themes_list') }}"
+           class="{{ 'active' if 'theme' in request.endpoint }}">
+          <span class="nav-icon">🏷️</span> Temas & Debates
+        </a>
+      </li>
     </ul>
 
     <div class="sidebar-section">Sistema</div>

@@ -1,0 +1,55 @@
+{% extends "admin/base.html" %}
+{% block title %}Temas & Debates{% endblock %}
+{% block page_title %}Temas & Debates{% endblock %}
+
+{% block content %}
+
+<div class="card" style="max-width: 600px; margin-bottom: 24px;">
+  <div class="card-header">
+    <span class="card-title">Criar Novo Tema</span>
+  </div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('admin.theme_create') }}" style="display:flex;gap:12px;align-items:flex-end;">
+      <div class="form-group" style="flex:1; margin-bottom:0;">
+        <label>Nome do Tema / Debate</label>
+        <input type="text" name="name" required placeholder="Ex: Estreito de Ormuz">
+      </div>
+      <button type="submit" class="btn btn-primary">➕ Adicionar</button>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="max-width: 600px;">
+  <div class="card-body" style="padding:0">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome do Tema</th>
+          <th style="width:100px;">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in themes %}
+        <tr>
+          <td class="text-muted">{{ t.id }}</td>
+          <td style="font-weight:600">{{ t.name }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin.theme_delete', id=t.id) }}" onsubmit="return confirm('ATENÇÃO: Deseja realmente deletar este tema?');">
+              <button class="btn btn-danger btn-sm" type="submit">🗑️ Deletar</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="3" style="text-align:center;color:var(--muted);padding:32px">
+            Nenhum tema criado ainda.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

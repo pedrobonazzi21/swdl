@@ -16,10 +16,9 @@
     <label for="committee-filter">Filtrar por Comitê</label>
     <select id="committee-filter" onchange="filterCommittee(this.value)">
       <option value="all" {% if committee_filter == 'all' %}selected{% endif %}>Todos os Comitês</option>
-      <option value="cs" {% if committee_filter == 'cs' %}selected{% endif %}>Conselho de Segurança (CS)</option>
-      <option value="unicef" {% if committee_filter == 'unicef' %}selected{% endif %}>UNICEF</option>
-      <option value="acnur" {% if committee_filter == 'acnur' %}selected{% endif %}>ACNUR</option>
-      <option value="imprensa" {% if committee_filter == 'imprensa' %}selected{% endif %}>Comitê de Imprensa</option>
+      {% for c in available_committees %}
+      <option value="{{ c }}" {% if committee_filter == c %}selected{% endif %}>{{ c.upper() }}</option>
+      {% endfor %}
     </select>
   </div>
 </div>

@@ -36,15 +36,12 @@
         </div>
 
         <div class="form-group">
-          <label>Comitê</label>
+          <label>Tema / Debate</label>
           <select name="committee">
-            <option value="geral">Geral (todos os comitês)</option>
-            <option value="cs">CS — Conselho de Segurança</option>
-            <option value="mma">MMA — Meio Ambiente</option>
-            <option value="dhr">DHR — Direitos Humanos</option>
-            <option value="ecosoc">ECOSOC — Desenvolvimento Econômico</option>
-            <option value="disec">DISEC — Desarmamento</option>
-            <option value="oms">OMS — Saúde Global</option>
+            <option value="geral">Geral (todos os temas)</option>
+            {% for t in available_themes %}
+            <option value="{{ t.name }}">{{ t.name }}</option>
+            {% endfor %}
           </select>
         </div>
 

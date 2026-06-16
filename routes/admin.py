@@ -26,6 +26,17 @@ def admin_required(f):
     return decorated
 
 
+@admin_bp.context_processor
+def inject_themes():
+    """Injeta a lista de temas/debates em todos os templates do admin."""
+    from models.theme import Theme
+    try:
+        themes = Theme.query.order_by(Theme.name).all()
+        return dict(available_themes=themes)
+    except Exception:
+        return dict(available_themes=[])
+
+
 # ── DASHBOARD HOME ─────────────────────────────────────────────
 @admin_bp.route('/')
 @login_required
@@ -47,6 +58,52 @@ def dashboard():
                            recent_news=recent_news,
                            pending_inscriptions=pending_inscriptions,
                            current_agenda=current_agenda)
+
+
+# ══════════════════════════════════════════════════════════════
+#  TEMAS / DEBATES (Substitui os antigos Comitês)
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/temas')
+@login_required
+@admin_required
+def themes_list():
+    from models.theme import Theme
+    themes = Theme.query.order_by(Theme.name).all()
+    return render_template('admin/themes_list.html', themes=themes)
+
+
+@admin_bp.route('/temas/novo', methods=['POST'])
+@login_required
+@admin_required
+def theme_create():
+    from models.theme import Theme
+    name = request.form.get('name', '').strip()
+    if not name:
+        flash('O nome do tema não pode estar vazio.', 'error')
+        return redirect(url_for('admin.themes_list'))
+        
+    if Theme.query.filter_by(name=name).first():
+        flash('Já existe um tema com este nome.', 'error')
+        return redirect(url_for('admin.themes_list'))
+        
+    theme = Theme(name=name)
+    db.session.add(theme)
+    db.session.commit()
+    flash(f'Tema "{name}" criado com sucesso!', 'success')
+    return redirect(url_for('admin.themes_list'))
+
+
+@admin_bp.route('/temas/<int:id>/deletar', methods=['POST'])
+@login_required
+@admin_required
+def theme_delete(id):
+    from models.theme import Theme
+    theme = Theme.query.get_or_404(id)
+    db.session.delete(theme)
+    db.session.commit()
+    flash('Tema deletado.', 'info')
+    return redirect(url_for('admin.themes_list'))
 
 
 # ══════════════════════════════════════════════════════════════
@@ -528,13 +585,23 @@ def delegate_create():
 def chamada_panel():
     """Painel de chamada — admin marca presença de cada delegação."""
     committee_filter = request.args.get('committee', 'all')
+    
+    # Busca comitês distintos direto do banco
+    committees_query = db.session.query(Delegation.committee).filter(
+        Delegation.committee.isnot(None), 
+        Delegation.committee != ''
+    ).distinct().all()
+    available_committees = sorted([c[0] for c in committees_query])
+
     q = Delegation.query
     if committee_filter != 'all':
         q = q.filter_by(committee=committee_filter)
     delegations = q.order_by(Delegation.country).all()
+    
     return render_template('admin/chamada.html',
                            delegations=delegations,
-                           committee_filter=committee_filter)
+                           committee_filter=committee_filter,
+                           available_committees=available_committees)
 
 
 @admin_bp.route('/delegacoes/<int:id>/presenca/<string:status>', methods=['POST'])
