@@ -23,6 +23,9 @@ class Delegation(db.Model):
     dpo_uploaded    = db.Column(db.Boolean, default=False)
     dpo_path        = db.Column(db.String(300))
 
+    # Chamada / Presença: 'ausente', 'presente', 'votante'
+    presence_status = db.Column(db.String(20), default='ausente')
+
     # Preferências do delegado
     flag_animation  = db.Column(db.Boolean, default=True)  # animação ativada?
 

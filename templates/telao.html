@@ -218,6 +218,62 @@
     .v-no{background:rgba(231,76,60,.15);color:var(--red-l);border:1px solid rgba(231,76,60,.4);box-shadow:0 0 30px rgba(231,76,60,.1)}
     .v-tie{background:rgba(138,144,170,.15);color:var(--slate);border:1px solid rgba(138,144,170,.3)}
 
+    /* ── CHAMADA SCREEN ─────────────────────────────────── */
+    #chamadaScreen{position:absolute;inset:0;display:none;flex-direction:column}
+    .ch-header{padding:18px 36px 14px;border-bottom:1px solid rgba(255,255,255,.06);
+               display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+               background:rgba(6,13,32,.6)}
+    .ch-header-left{display:flex;align-items:center;gap:14px}
+    .ch-title-badge{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+                    letter-spacing:.18em;text-transform:uppercase;color:var(--gold);
+                    display:flex;align-items:center;gap:8px}
+    .ch-title-text{font-family:'Playfair Display',serif;font-size:clamp(18px,2.2vw,26px);
+                   font-weight:700;color:var(--white);line-height:1.2}
+    .ch-counters{display:flex;gap:24px}
+    .ch-counter{text-align:center}
+    .ch-counter-num{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;
+                    line-height:1;transition:transform .3s,color .3s}
+    .ch-counter-lbl{font-family:'DM Mono',monospace;font-size:7px;font-weight:700;
+                    letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+                    margin-top:3px;display:block}
+    .ch-counter.presente .ch-counter-num{color:var(--green-l)}
+    .ch-counter.votante .ch-counter-num{color:var(--gold)}
+    .ch-counter.ausente .ch-counter-num{color:var(--red-l)}
+
+    .ch-grid{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden}
+    .ch-col{display:flex;flex-direction:column;overflow:hidden}
+    .ch-col.col-presente{background:linear-gradient(180deg,rgba(30,123,69,.06) 0%,transparent 60%)}
+    .ch-col.col-votante{background:linear-gradient(180deg,rgba(201,168,76,.06) 0%,transparent 60%);
+                        border-left:1px solid rgba(255,255,255,.05);
+                        border-right:1px solid rgba(255,255,255,.05)}
+    .ch-col.col-ausente{background:linear-gradient(180deg,rgba(192,57,43,.06) 0%,transparent 60%)}
+
+    .ch-col-header{display:flex;align-items:center;gap:10px;padding:14px 24px 12px;
+                   border-bottom:1px solid rgba(255,255,255,.05);flex-shrink:0}
+    .ch-col-icon{font-size:18px}
+    .ch-col-title{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
+                  letter-spacing:.16em;text-transform:uppercase}
+    .ch-col-count{margin-left:auto;font-family:'Playfair Display',serif;
+                  font-size:28px;font-weight:900;transition:transform .3s}
+    .col-presente .ch-col-title,.col-presente .ch-col-count{color:var(--green-l)}
+    .col-votante .ch-col-title,.col-votante .ch-col-count{color:var(--gold)}
+    .col-ausente .ch-col-title,.col-ausente .ch-col-count{color:var(--red-l)}
+
+    .ch-col-body{flex:1;overflow-y:auto;padding:10px 14px;scrollbar-width:none;
+                 display:flex;flex-direction:column;gap:4px}
+    .ch-col-body::-webkit-scrollbar{display:none}
+
+    .ch-country-item{display:flex;align-items:center;gap:10px;padding:7px 10px;
+                     border-radius:6px;animation:itemIn .5s cubic-bezier(.22,1,.36,1) both}
+    .col-presente .ch-country-item{background:rgba(46,204,113,.09);border:1px solid rgba(46,204,113,.12)}
+    .col-votante .ch-country-item{background:rgba(201,168,76,.09);border:1px solid rgba(201,168,76,.12)}
+    .col-ausente .ch-country-item{background:rgba(231,76,60,.09);border:1px solid rgba(231,76,60,.12)}
+
+    .ch-flag-img{height:22px;border-radius:3px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+    .ch-flag-emoji{font-size:20px;flex-shrink:0}
+    .ch-country-name{font-size:13px;font-weight:600;color:var(--white);
+                     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
     /* Flash de alerta */
     #screenFlash{position:fixed;inset:0;z-index:9999;background:var(--red-l);
                  opacity:0;pointer-events:none;transition:opacity .08s}
@@ -356,6 +412,58 @@
     <div class="result-verdict" id="rVerdict"></div>
   </div>
 
+  <!-- CHAMADA SCREEN -->
+  <div id="chamadaScreen">
+    <div class="ch-header">
+      <div class="ch-header-left">
+        <div>
+          <div class="ch-title-badge"><span class="live-dot"></span> Lista de Presença</div>
+          <div class="ch-title-text" id="chCommittee">Chamada Geral</div>
+        </div>
+      </div>
+      <div class="ch-counters">
+        <div class="ch-counter presente">
+          <div class="ch-counter-num" id="chCntPresente">0</div>
+          <span class="ch-counter-lbl">Presentes</span>
+        </div>
+        <div class="ch-counter votante">
+          <div class="ch-counter-num" id="chCntVotante">0</div>
+          <span class="ch-counter-lbl">Votantes</span>
+        </div>
+        <div class="ch-counter ausente">
+          <div class="ch-counter-num" id="chCntAusente">0</div>
+          <span class="ch-counter-lbl">Ausentes</span>
+        </div>
+      </div>
+    </div>
+    <div class="ch-grid">
+      <div class="ch-col col-presente">
+        <div class="ch-col-header">
+          <span class="ch-col-icon">✅</span>
+          <span class="ch-col-title">Presente</span>
+          <span class="ch-col-count" id="chColPresente">0</span>
+        </div>
+        <div class="ch-col-body" id="chListPresente"></div>
+      </div>
+      <div class="ch-col col-votante">
+        <div class="ch-col-header">
+          <span class="ch-col-icon">🗳️</span>
+          <span class="ch-col-title">Presente & Votante</span>
+          <span class="ch-col-count" id="chColVotante">0</span>
+        </div>
+        <div class="ch-col-body" id="chListVotante"></div>
+      </div>
+      <div class="ch-col col-ausente">
+        <div class="ch-col-header">
+          <span class="ch-col-icon">❌</span>
+          <span class="ch-col-title">Ausente</span>
+          <span class="ch-col-count" id="chColAusente">0</span>
+        </div>
+        <div class="ch-col-body" id="chListAusente"></div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <div class="t-ticker">
@@ -432,8 +540,75 @@
   function addVote(vote){const listEl=document.getElementById('list-'+vote.choice);if(!listEl)return;const item=document.createElement('div');item.className='t-country-item';let flag='';if(vote.flag_url&&vote.flag_url.trim())flag=`<img class="t-flag-img" src="${vote.flag_url}" onerror="this.style.display='none'" alt="">`;else if(vote.flag)flag=`<span class="t-flag-emoji">${vote.flag}</span>`;else flag=`<span class="t-flag-emoji">🌍</span>`;item.innerHTML=`${flag}<span class="t-country-name">${vote.country||'?'}</span>`;listEl.appendChild(item);const cnt=document.getElementById('cnt-'+vote.choice);if(cnt){cnt.style.transform='scale(1.3)';setTimeout(()=>cnt.style.transform='scale(1)',200);}}
   function updateCounts(c){document.getElementById('cnt-favor').textContent=c.favor||0;document.getElementById('cnt-contra').textContent=c.contra||0;document.getElementById('cnt-abstencao').textContent=c.abstencao||0;}
   function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abstencao/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
-  function show(id){['idleScreen','voteScreen','resultScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
+  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
+
+  // ══════ CHAMADA (Lista de Presença) ══════
+  let chamadaData = {};
+
+  socket.on('chamada_show', (data) => {
+    chamadaData = {};
+    const committee = data.committee || 'all';
+    document.getElementById('chCommittee').textContent =
+      committee === 'all' ? 'Chamada Geral' : 'Chamada — ' + committee.toUpperCase();
+    if (data.delegations) {
+      data.delegations.forEach(d => {
+        chamadaData[d.id] = d;
+      });
+    }
+    renderChamada();
+    show('chamadaScreen');
+  });
+
+  socket.on('chamada_hide', () => {
+    show('idleScreen');
+  });
+
+  socket.on('chamada_update', (data) => {
+    if (document.getElementById('chamadaScreen').style.display === 'none') return;
+    chamadaData[data.id] = data;
+    renderChamada();
+  });
+
+  function renderChamada() {
+    const lists = { presente: [], votante: [], ausente: [] };
+    Object.values(chamadaData).forEach(d => {
+      const st = d.status || 'ausente';
+      if (lists[st]) lists[st].push(d);
+      else lists.ausente.push(d);
+    });
+
+    Object.keys(lists).forEach(k => lists[k].sort((a, b) => (a.country || '').localeCompare(b.country || '')));
+
+    ['presente', 'votante', 'ausente'].forEach(key => {
+      const el = document.getElementById('chList' + key.charAt(0).toUpperCase() + key.slice(1));
+      el.innerHTML = '';
+      lists[key].forEach((d, i) => {
+        const item = document.createElement('div');
+        item.className = 'ch-country-item';
+        item.style.animationDelay = (i * 0.04) + 's';
+        let flag = '';
+        if (d.flag_url && d.flag_url.trim()) {
+          flag = `<img class="ch-flag-img" src="${d.flag_url}" onerror="this.style.display='none'" alt="">`;
+        } else if (d.flag) {
+          flag = `<span class="ch-flag-emoji">${d.flag}</span>`;
+        } else {
+          flag = `<span class="ch-flag-emoji">🌍</span>`;
+        }
+        item.innerHTML = `${flag}<span class="ch-country-name">${d.country || '?'}</span>`;
+        el.appendChild(item);
+      });
+
+      const colCount = document.getElementById('chCol' + key.charAt(0).toUpperCase() + key.slice(1));
+      colCount.textContent = lists[key].length;
+      colCount.style.transform = 'scale(1.2)';
+      setTimeout(() => colCount.style.transform = 'scale(1)', 200);
+    });
+
+    document.getElementById('chCntPresente').textContent = lists.presente.length;
+    document.getElementById('chCntVotante').textContent = lists.votante.length;
+    document.getElementById('chCntAusente').textContent = lists.ausente.length;
+  }
 </script>
 </body>
 </html>

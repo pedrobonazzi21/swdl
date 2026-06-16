@@ -185,10 +185,11 @@
 
   // Controla a exibição remota do telão público
   function controlScreen(action) {
+    const committee = document.getElementById('committee-filter').value;
     fetch("{{ url_for('admin.chamada_control_screen') }}", {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: action })
+      body: JSON.stringify({ action: action, committee: committee })
     })
     .then(res => res.json())
     .then(data => {
