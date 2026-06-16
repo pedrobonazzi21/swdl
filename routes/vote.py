@@ -22,10 +22,6 @@ def _broadcast_results(session_id):
         socketio.emit('vote_update', data, room='admin')
         socketio.emit('vote_update', data, room='telao')
 
-# ══════════════════════════════════════════════════════════════
-#  TELÃO E PÁGINAS DO DELEGADO
-# ══════════════════════════════════════════════════════════════
-
 @vote_bp.route('/telao')
 def telao():
     return render_template('telao.html')
@@ -48,10 +44,6 @@ def delegate_vote_page():
                            open_sessions=open_sessions, 
                            voted_ids=voted_ids)
 
-# ══════════════════════════════════════════════════════════════
-#  ADMIN E API
-# ══════════════════════════════════════════════════════════════
-
 @vote_bp.route('/admin/votacoes')
 @login_required
 def vote_list():
@@ -64,18 +56,60 @@ def vote_list():
 def vote_create():
     if not current_user.is_admin(): return redirect(url_for('auth.login'))
     if request.method == 'POST':
-        session = VoteSession(title=request.form['title'], status='open', created_by=current_user.id)
+        title = request.form.get('title')
+        description = request.form.get('description', '')
+        duration_sec = int(request.form.get('duration_sec', 120))
+        committee = request.form.get('committee', 'geral')
+
+        session = VoteSession(
+            title=title, 
+            description=description,
+            duration_sec=duration_sec,
+            committee=committee,
+            status='open', 
+            created_by=current_user.id
+        )
         db.session.add(session)
         db.session.commit()
-        # Emite alerta para todos os delegados ativos
+        
+        # Alerta síncrono via WebSocket para todos os delegados
         socketio.emit('vote_opened', session.to_dict(), room='all_delegates')
         return redirect(url_for('vote.vote_list'))
+        
     return render_template('admin/vote_form.html')
+
+@vote_bp.route('/admin/votacoes/fechar/<int:id>', methods=['POST'])
+@login_required
+def vote_close(id):
+    if not current_user.is_admin(): return redirect(url_for('auth.login'))
+    session = VoteSession.query.get_or_404(id)
+    session.status = 'closed'
+    session.closed_at = datetime.utcnow()
+    db.session.commit()
+    socketio.emit('vote_closed', session.to_dict(), room='admin')
+    socketio.emit('vote_closed', {'id': id}, room='all_delegates')
+    return redirect(url_for('vote.vote_list'))
+
+@vote_bp.route('/admin/votacoes/deletar/<int:id>', methods=['POST'])
+@login_required
+def vote_delete(id):
+    if not current_user.is_admin(): return redirect(url_for('auth.login'))
+    session = VoteSession.query.get_or_404(id)
+    db.session.delete(session)
+    db.session.commit()
+    flash('Votação deletada.', 'success')
+    return redirect(url_for('vote.vote_list'))
+
+@vote_bp.route('/admin/votacoes/resultados/<int:id>')
+@login_required
+def vote_results(id):
+    if not current_user.is_admin(): return redirect(url_for('auth.login'))
+    session = VoteSession.query.get_or_404(id)
+    return render_template('admin/vote_results.html', session=session)
 
 @vote_bp.route('/api/votar', methods=['POST'])
 @login_required
 def api_submit_vote():
-    # Verifica permissão
     if current_user.role != 'delegate': 
         return jsonify({'ok': False, 'message': 'Não autorizado'}), 403
     
@@ -90,22 +124,16 @@ def api_submit_vote():
     if not delegation:
         return jsonify({'ok': False, 'message': 'Delegação não encontrada'}), 404
     
-    # Verifica voto duplicado
     if Vote.query.filter_by(session_id=session_id, delegation_id=delegation.id).first():
         return jsonify({'ok': False, 'message': 'Já votou nesta sessão'}), 409
         
-    # Regista o voto
     novo_voto = Vote(session_id=session_id, delegation_id=delegation.id, choice=choice)
     db.session.add(novo_voto)
     db.session.commit()
     
-    # Atualiza o resultado em tempo real
     _broadcast_results(session_id)
     return jsonify({'ok': True})
 
-# ══════════════════════════════════════════════════════════════
-#  WEBSOCKETS
-# ══════════════════════════════════════════════════════════════
 @socketio.on('join_delegates')
 def on_join_delegates(data):
     join_room('all_delegates')
