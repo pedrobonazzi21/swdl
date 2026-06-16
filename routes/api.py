@@ -102,23 +102,47 @@ def api_status():
 # ── BUSCA DE BANDEIRA (proxy para restcountries) ───────────────
 @api_bp.route('/bandeira')
 def api_flag():
-    """Busca URL da bandeira pelo nome do país via restcountries.com"""
-    country = request.args.get('country', '').strip()
+    """Busca URL da bandeira pelo nome do país via flagcdn.com"""
+    country = request.args.get('country', '').strip().lower()
     if not country:
         return jsonify({'ok': False, 'error': 'País obrigatório'}), 400
 
     import urllib.request, json as _json
     try:
-        url = f'https://restcountries.com/v3.1/name/{urllib.parse.quote(country)}?fields=name,flags,cca2'
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        response = urllib.request.urlopen(req, timeout=5)
-        data = _json.loads(response.read())
-        if data:
+        # Busca dicionários de códigos (inglês e português)
+        req_en = urllib.request.Request('https://flagcdn.com/en/codes.json', headers={'User-Agent': 'Mozilla/5.0'})
+        req_pt = urllib.request.Request('https://flagcdn.com/pt/codes.json', headers={'User-Agent': 'Mozilla/5.0'})
+        
+        codes_en = _json.loads(urllib.request.urlopen(req_en, timeout=5).read())
+        codes_pt = _json.loads(urllib.request.urlopen(req_pt, timeout=5).read())
+        
+        target_code = None
+        target_name = None
+        
+        # Tenta achar o país em português
+        for code, name in codes_pt.items():
+            if name.lower() == country:
+                target_code = code
+                target_name = name
+                break
+                
+        # Se não achar, tenta em inglês
+        if not target_code:
+            for code, name in codes_en.items():
+                if name.lower() == country:
+                    target_code = code
+                    target_name = name
+                    break
+                    
+        if target_code:
+            # Exceção para o Brasil (usar pt-BR ao invés de inglês se buscar "Brazil")
+            if target_code == 'br': target_name = 'Brasil'
+            
             return jsonify({
-                'ok':      True,
-                'flag_url': data[0]['flags']['png'],
-                'name':    data[0]['name']['common'],
-                'code':    data[0]['cca2'],
+                'ok':       True,
+                'flag_url': f'https://flagcdn.com/w320/{target_code}.png',
+                'name':     target_name,
+                'code':     target_code.upper(),
             })
     except Exception as e:
         print(f"[API BANDEIRA ERRO] País: {country} - Erro: {e}")
