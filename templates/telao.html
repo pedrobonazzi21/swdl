@@ -656,6 +656,14 @@
       el.style.border = '4px solid red';
       el.style.overflow = 'auto';
       el.style.padding = '24px 32px';
+      // Debug visivel na tela
+      var dbg = document.getElementById('oradores-debug');
+      if (dbg) dbg.remove();
+      dbg = document.createElement('div');
+      dbg.id = 'oradores-debug';
+      dbg.style.cssText = 'position:fixed;top:4px;right:4px;z-index:9999;background:red;color:white;padding:6px 12px;font-size:13px;font-weight:bold;border-radius:4px';
+      dbg.textContent = 'ORADORES: ' + data.oradores.length + ' pais(es)';
+      document.body.appendChild(dbg);
       console.log('[ORADORES] dimensoes forçadas via JS:', tr);
       // Poe conteudo direto sem depender de flex
       if (gt) {
@@ -697,7 +705,9 @@
   });
 
   socket.on('oradores_hide', () => {
-    console.log('[ORADORES] hide via WS');
+    console.log('[ORADORES] hide via WS', new Date().toISOString());
+    var dbg = document.getElementById('oradores-debug');
+    if (dbg) dbg.textContent = 'ORADORES HIDE RECEBIDO ' + new Date().toISOString();
     show('idleScreen');
   });
 

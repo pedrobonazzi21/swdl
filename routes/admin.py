@@ -473,7 +473,10 @@ def oradores_control_screen():
     """Controla exibição da lista de oradores no telão."""
     data = request.get_json(silent=True) or {}
     action = data.get('action', 'show')
-    print(f'[ORADORES] Controle telao: action={action} (por {current_user.email})')
+    import traceback
+    print(f'[ORADORES] Controle telao: action={action} (por {current_user.email}) chamado de:')
+    for line in traceback.format_stack()[:-2]:
+        print(f'  {line.strip()}')
 
     if action == 'show':
         committee_filter = data.get('committee', 'all')
