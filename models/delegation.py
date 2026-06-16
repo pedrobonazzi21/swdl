@@ -28,7 +28,5 @@ class Delegation(db.Model):
 
     assigned_at     = db.Column(db.DateTime, default=datetime.utcnow)
 
-    presence_status = db.Column(db.String(20), default='ausente') # Valores: 'ausente', 'presente', 'votante'
-
     def __repr__(self):
         return f'<Delegation {self.country} @ {self.committee}>'

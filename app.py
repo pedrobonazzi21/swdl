@@ -1,10 +1,6 @@
 # =============================================================
-#   SWDL — app.py
+#  SWDL — app.py
 # =============================================================
-import os
-if os.environ.get('FLASK_ENV') == 'production':
-    from gevent import monkey
-    monkey.patch_all()
 
 from flask import Flask
 from extensions import db, login_manager, socketio
@@ -15,17 +11,15 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
+    # Inicializa extensões
     db.init_app(app)
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Faça login para acessar esta área.'
-    
-    # CORREÇÃO: Libera CORS para todas as rotas da aplicação (evita bloqueios no telão)
-    CORS(app, resources={r"/*": {"origins": "*"}})
-    
-    # CORREÇÃO: Inicializa o SocketIO permitindo origens cruzadas (WebSocket sem erro de bloqueio)
-    socketio.init_app(app, cors_allowed_origins="*")
+    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    socketio.init_app(app)
 
+    # Registra blueprints
     from routes.auth     import auth_bp
     from routes.delegate import delegate_bp
     from routes.admin    import admin_bp
@@ -38,6 +32,7 @@ def create_app():
     app.register_blueprint(delegate_bp)
     app.register_blueprint(vote_bp)
 
+    # Cria as tabelas se não existirem
     with app.app_context():
         db.create_all()
         _seed_admin(app)
