@@ -17,7 +17,7 @@ class VoteSession(db.Model):
     closed_at    = db.Column(db.DateTime)
     created_by   = db.Column(db.Integer, db.ForeignKey('users.id'))
 
-    # Relacionamento nativo com os votos
+    # Relacionamento síncrono com os votos
     votes = db.relationship('Vote', backref='session', lazy=True,
                             cascade='all, delete-orphan')
 
@@ -34,24 +34,20 @@ class VoteSession(db.Model):
         }
 
     def vote_details(self):
-        """Busca os detalhes dos votos direto via SQL para evitar imports circulares."""
+        """Monta a lista de votos injetando os países dinamicamente sem import circular."""
+        # Import local seguro: só existe enquanto esta função roda
+        from models.delegation import Delegation
+
         details = []
         seen = set()
         
-        # Ordena os votos do mais recente para o mais antigo
         for v in sorted(self.votes, key=lambda x: x.voted_at, reverse=True):
             if v.delegation_id not in seen:
-                # Executa um comando SQL puro e seguro para pegar o nome e bandeira do país
-                # Isso impede QUALQUER erro 500 de importação circular
-                sql = db.text("SELECT name, flag FROM delegations WHERE id = :del_id")
-                result = db.session.execute(sql, {"del_id": v.delegation_id}).fetchone()
+                # Busca direta usando a infraestruturaORM estável do SQLAlchemy
+                delegation = Delegation.query.filter_by(id=v.delegation_id).first()
                 
-                if result:
-                    country_name = result[0]
-                    country_flag = result[1] if result[1] else '🏳️'
-                else:
-                    country_name = f"Delegação {v.delegation_id}"
-                    country_flag = '🏳️'
+                country_name = delegation.name if delegation else f"Delegação {v.delegation_id}"
+                country_flag = getattr(delegation, 'flag', '🏳️') if delegation else '🏳️'
 
                 details.append({
                     'id':            v.id,
@@ -93,12 +89,11 @@ class Vote(db.Model):
     )
 
     def to_dict(self):
-        # Busca segura para a rota individual do voto
-        sql = db.text("SELECT name, flag FROM delegations WHERE id = :del_id")
-        result = db.session.execute(sql, {"del_id": self.delegation_id}).fetchone()
+        from models.delegation import Delegation
+        delegation = Delegation.query.filter_by(id=self.delegation_id).first()
         
-        country_name = result[0] if result else f"Delegação {self.delegation_id}"
-        country_flag = (result[1] if result and result[1] else '🏳️') if result else '🏳️'
+        country_name = delegation.name if delegation else f"Delegação {self.delegation_id}"
+        country_flag = getattr(delegation, 'flag', '🏳️') if delegation else '🏳️'
         
         return {
             'id':            self.id,
