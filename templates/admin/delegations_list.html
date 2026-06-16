@@ -55,6 +55,12 @@
               {% elif d.user_id %}
               <span style="font-size:11px;color:var(--green);font-weight:600">✓ Login ativo</span>
               {% endif %}
+              <form method="POST"
+                    action="{{ url_for('admin.delegation_delete', id=d.id) }}"
+                    onsubmit="return confirm('ATENÇÃO: Deseja realmente deletar esta delegação, seu login e sua inscrição? Esta ação não pode ser desfeita.');"
+                    style="margin-left:4px;">
+                <button class="btn btn-danger btn-sm" type="submit">🗑️ Deletar</button>
+              </form>
             </div>
           </td>
         </tr>

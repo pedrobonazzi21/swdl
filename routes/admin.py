@@ -286,6 +286,37 @@ def delegation_assign(id):
     return render_template('admin/delegation_assign.html', deleg=deleg)
 
 
+@admin_bp.route('/delegacoes/<int:id>/deletar', methods=['POST'])
+@login_required
+@admin_required
+def delegation_delete(id):
+    from models.vote import Vote
+    deleg = Delegation.query.get_or_404(id)
+
+    # Deleta os votos da delegação primeiro para evitar erros de Foreign Key
+    Vote.query.filter_by(delegation_id=deleg.id).delete()
+
+    user_to_delete = None
+    if deleg.user_id:
+        user_to_delete = User.query.get(deleg.user_id)
+
+    ins_to_delete = None
+    if deleg.inscription_id:
+        ins_to_delete = Inscription.query.get(deleg.inscription_id)
+
+    db.session.delete(deleg)
+
+    if user_to_delete:
+        db.session.delete(user_to_delete)
+
+    if ins_to_delete:
+        db.session.delete(ins_to_delete)
+
+    db.session.commit()
+    flash('Delegação e login deletados com sucesso.', 'success')
+    return redirect(url_for('admin.delegations_list'))
+
+
 # ══════════════════════════════════════════════════════════════
 #  CRISE BANNER
 # ══════════════════════════════════════════════════════════════
