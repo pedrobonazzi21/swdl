@@ -275,7 +275,7 @@
                      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     /* ── ORADORES SCREEN ─────────────────────────────────── */
-    #oradoresScreen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--navy-d);z-index:100}
+    #oradoresScreen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--navy-d);z-index:100;border:4px solid red}
     .or-header{padding:18px 36px 14px;border-bottom:1px solid rgba(255,255,255,.06);
                display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
                background:rgba(6,13,32,.6)}
@@ -291,7 +291,6 @@
     .or-card{display:flex;flex-direction:column;align-items:center;gap:8px;
              background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
              border-radius:8px;padding:16px 20px;min-width:140px;
-             animation:itemIn .5s cubic-bezier(.22,1,.36,1) both;
              transition:background .2s,border-color .2s}
     .or-card:hover{background:rgba(255,255,255,.07);border-color:rgba(201,168,76,.25)}
     .or-flag-img{height:36px;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
@@ -624,20 +623,23 @@
   function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abstencao/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
   // ══════ ORADORES (Lista de Oradores) ══════
   socket.on('oradores_show', (data) => {
-    console.log('[ORADORES] show via WS', data);
+    console.log('[ORADORES] show via WS', JSON.stringify(data));
     try {
       const el = document.getElementById('oradoresScreen');
-      console.log('[ORADORES] oradoresScreen existe:', !!el);
-      console.log('[ORADORES] orGrid existe:', !!document.getElementById('orGrid'));
+      const gt = document.getElementById('orGrid');
+      const oc = document.getElementById('orCommittee');
+      const cn = document.getElementById('orCount');
+      console.log('[ORADORES] exists - screen:', !!el, 'grid:', !!gt, 'committee:', !!oc, 'count:', !!cn);
+      if (!el || !gt) { console.error('[ORADORES] Elementos faltando!'); return; }
       const committee = data.committee || 'all';
-      document.getElementById('orCommittee').textContent =
-        committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
+      oc.textContent = committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
       renderOradores(data.oradores);
-      console.log('[ORADORES] cards renderizados, count:', document.getElementById('orGrid').children.length);
+      console.log('[ORADORES] cards renderizados, count:', gt.children.length);
+      console.log('[ORADORES] card html:', gt.innerHTML.substring(0, 100));
       show('oradoresScreen');
-      console.log('[ORADORES] show() chamado, display:', document.getElementById('oradoresScreen').style.display);
+      console.log('[ORADORES] display apos show:', document.getElementById('oradoresScreen').style.display);
     } catch(e) {
-      console.error('[ORADORES] ERRO:', e.message);
+      console.error('[ORADORES] ERRO:', e.message, e.stack);
     }
   });
 
