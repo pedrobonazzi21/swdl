@@ -17,6 +17,7 @@ class VoteSession(db.Model):
     closed_at    = db.Column(db.DateTime)
     created_by   = db.Column(db.Integer, db.ForeignKey('users.id'))
 
+    # Relacionamento nativo com os votos
     votes = db.relationship('Vote', backref='session', lazy=True,
                             cascade='all, delete-orphan')
 
@@ -37,15 +38,15 @@ class VoteSession(db.Model):
         seen = set()
         for v in sorted(self.votes, key=lambda x: x.voted_at, reverse=True):
             if v.delegation_id not in seen:
-                # Buscamos a delegação para obter o nome do país e a bandeira
+                # Usando o relacionamento direto estabelecido na classe Vote
                 country_name = v.delegation.name if v.delegation else f"Delegação {v.delegation_id}"
                 country_flag = getattr(v.delegation, 'flag', '🏳️') if v.delegation else '🏳️'
 
                 details.append({
                     'id':            v.id,
                     'delegation_id': v.delegation_id,
-                    'country':       country_name,  # <── CORREÇÃO: Enviando o nome do País!
-                    'flag':          country_flag,  # <── CORREÇÃO: Enviando a Bandeira!
+                    'country':       country_name,
+                    'flag':          country_flag,
                     'choice':        v.choice,
                     'voted_at':      v.voted_at.isoformat(),
                 })
@@ -66,6 +67,7 @@ class VoteSession(db.Model):
             'created_at':   self.created_at.isoformat() if self.created_at else '',
         }
 
+
 class Vote(db.Model):
     __tablename__ = 'votes'
 
@@ -75,8 +77,8 @@ class Vote(db.Model):
     choice         = db.Column(db.String(20), nullable=False)
     voted_at       = db.Column(db.DateTime, default=datetime.utcnow)
 
-    # CORREÇÃO: Mapeia o relacionamento para podermos usar "v.delegation.name"
-    delegation = db.relationship('Delegation', backref=db.backref('session_votes', lazy=True))
+    # ESTA LINHA RESOLVE O ERRO 500: Define a relação sem precisar importar o arquivo delegation.py
+    delegation     = db.relationship('Delegation', foreign_keys=[delegation_id], backref='votes_list', lazy=True)
 
     __table_args__ = (
         db.UniqueConstraint('session_id', 'delegation_id', name='one_vote_per_session'),
