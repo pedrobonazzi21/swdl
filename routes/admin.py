@@ -34,6 +34,7 @@ def inject_themes():
         themes = Theme.query.order_by(Theme.name).all()
         return dict(available_themes=themes)
     except Exception:
+        db.session.rollback()
         return dict(available_themes=[])
 
 

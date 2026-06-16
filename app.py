@@ -34,6 +34,15 @@ def create_app():
 
     # Cria as tabelas se não existirem
     with app.app_context():
+        # Importar models para garantir que o SQLAlchemy os conheça
+        from models.user import User
+        from models.inscription import Inscription
+        from models.delegation import Delegation
+        from models.news import News
+        from models.agenda import AgendaItem
+        from models.vote import VoteSession, Vote
+        from models.theme import Theme
+
         db.create_all()
         _seed_admin(app)
 
