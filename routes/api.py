@@ -110,8 +110,9 @@ def api_flag():
     import urllib.request, json as _json
     try:
         url = f'https://restcountries.com/v3.1/name/{urllib.parse.quote(country)}?fields=name,flags,cca2'
-        req = urllib.request.urlopen(url, timeout=5)
-        data = _json.loads(req.read())
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        response = urllib.request.urlopen(req, timeout=5)
+        data = _json.loads(response.read())
         if data:
             return jsonify({
                 'ok':      True,
@@ -120,7 +121,7 @@ def api_flag():
                 'code':    data[0]['cca2'],
             })
     except Exception as e:
-        pass
+        print(f"[API BANDEIRA ERRO] País: {country} - Erro: {e}")
 
     return jsonify({'ok': False, 'error': 'País não encontrado'}), 404
 
