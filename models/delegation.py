@@ -26,6 +26,9 @@ class Delegation(db.Model):
     # Chamada / Presença: 'ausente', 'presente', 'votante'
     presence_status = db.Column(db.String(20), default='ausente')
 
+    # Lista de Oradores
+    orador = db.Column(db.Boolean, default=False)
+
     # Preferências do delegado
     flag_animation  = db.Column(db.Boolean, default=True)  # animação ativada?
 

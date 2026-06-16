@@ -363,6 +363,12 @@
         </a>
       </li>
       <li>
+        <a href="{{ url_for('admin.oradores_panel') }}"
+           class="{{ 'active' if request.endpoint == 'admin.oradores_panel' or request.endpoint == 'admin.oradores_toggle' or request.endpoint == 'admin.oradores_control_screen' }}">
+          <span class="nav-icon">🎤</span> Oradores
+        </a>
+      </li>
+      <li>
         <a href="{{ url_for('admin.themes_list') }}"
            class="{{ 'active' if 'theme' in request.endpoint }}">
           <span class="nav-icon">🏷️</span> Temas & Debates
