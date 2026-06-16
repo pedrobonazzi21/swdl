@@ -34,13 +34,24 @@ class VoteSession(db.Model):
         }
 
     def vote_details(self):
+        """Busca os detalhes dos votos direto via SQL para evitar imports circulares."""
         details = []
         seen = set()
+        
+        # Ordena os votos do mais recente para o mais antigo
         for v in sorted(self.votes, key=lambda x: x.voted_at, reverse=True):
             if v.delegation_id not in seen:
-                # Usando o relacionamento direto estabelecido na classe Vote
-                country_name = v.delegation.name if v.delegation else f"Delegação {v.delegation_id}"
-                country_flag = getattr(v.delegation, 'flag', '🏳️') if v.delegation else '🏳️'
+                # Executa um comando SQL puro e seguro para pegar o nome e bandeira do país
+                # Isso impede QUALQUER erro 500 de importação circular
+                sql = db.text("SELECT name, flag FROM delegations WHERE id = :del_id")
+                result = db.session.execute(sql, {"del_id": v.delegation_id}).fetchone()
+                
+                if result:
+                    country_name = result[0]
+                    country_flag = result[1] if result[1] else '🏳️'
+                else:
+                    country_name = f"Delegação {v.delegation_id}"
+                    country_flag = '🏳️'
 
                 details.append({
                     'id':            v.id,
@@ -77,16 +88,18 @@ class Vote(db.Model):
     choice         = db.Column(db.String(20), nullable=False)
     voted_at       = db.Column(db.DateTime, default=datetime.utcnow)
 
-    # ESTA LINHA RESOLVE O ERRO 500: Define a relação sem precisar importar o arquivo delegation.py
-    delegation     = db.relationship('Delegation', foreign_keys=[delegation_id], backref='votes_list', lazy=True)
-
     __table_args__ = (
         db.UniqueConstraint('session_id', 'delegation_id', name='one_vote_per_session'),
     )
 
     def to_dict(self):
-        country_name = self.delegation.name if self.delegation else f"Delegação {self.delegation_id}"
-        country_flag = getattr(self.delegation, 'flag', '🏳️') if self.delegation else '🏳️'
+        # Busca segura para a rota individual do voto
+        sql = db.text("SELECT name, flag FROM delegations WHERE id = :del_id")
+        result = db.session.execute(sql, {"del_id": self.delegation_id}).fetchone()
+        
+        country_name = result[0] if result else f"Delegação {self.delegation_id}"
+        country_flag = (result[1] if result and result[1] else '🏳️') if result else '🏳️'
+        
         return {
             'id':            self.id,
             'session_id':    self.session_id,
