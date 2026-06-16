@@ -635,25 +635,62 @@
       oc.textContent = committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
       renderOradores(data.oradores);
       console.log('[ORADORES] cards renderizados, count:', gt.children.length);
-      // FORÇA VISIBILIDADE — ignora show() e manipula direto
+      // FORÇA VISIBILIDADE
+      var tmain = document.querySelector('.t-main');
+      console.log('[ORADORES] t-main rect:', tmain ? tmain.getBoundingClientRect() : 'nao achou');
       ['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(function(s) {
         var e = document.getElementById(s);
         if (e) e.style.display = 'none';
       });
-      el.style.display = 'flex';
-      el.style.opacity = '1';
-      el.style.visibility = 'visible';
-      // Cria texto de debug visivel NA TELA
-      var debugMsg = document.createElement('div');
-      debugMsg.id = 'oradores-debug';
-      debugMsg.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:9999;background:red;color:white;padding:8px;font-size:14px;font-weight:bold';
-      debugMsg.textContent = 'ORADORES ATIVO - ' + data.oradores.length + ' pais(es)';
-      var old = document.getElementById('oradores-debug');
-      if (old) old.remove();
-      document.body.appendChild(debugMsg);
-      console.log('[ORADORES] display forçado, screen rect:', el.getBoundingClientRect());
-      console.log('[ORADORES] grid rect:', gt.getBoundingClientRect());
-      if (gt.children.length) console.log('[ORADORES] card rect:', gt.children[0].getBoundingClientRect());
+      // Forca dimensoes explicitamente via rect do t-main
+      var tr = tmain ? tmain.getBoundingClientRect() : {top:110,left:0,width:window.innerWidth,height:window.innerHeight-146};
+      el.style.cssText = ''; // limpa tudo
+      el.style.position = 'fixed';
+      el.style.top = tr.top + 'px';
+      el.style.left = tr.left + 'px';
+      el.style.width = tr.width + 'px';
+      el.style.height = tr.height + 'px';
+      el.style.display = 'block';
+      el.style.background = '#0B1535';
+      el.style.zIndex = '100';
+      el.style.border = '4px solid red';
+      el.style.overflow = 'auto';
+      el.style.padding = '24px 32px';
+      console.log('[ORADORES] dimensoes forçadas via JS:', tr);
+      // Poe conteudo direto sem depender de flex
+      if (gt) {
+        gt.style.cssText = '';
+        gt.style.display = 'block';
+        gt.style.padding = '0';
+      }
+      if (gt && gt.children.length) {
+        var card = gt.children[0];
+        card.style.cssText = '';
+        card.style.display = 'inline-block';
+        card.style.margin = '8px';
+        card.style.padding = '16px 20px';
+        card.style.minWidth = '140px';
+        card.style.textAlign = 'center';
+        card.style.background = 'rgba(255,255,255,.08)';
+        card.style.borderRadius = '8px';
+        card.style.border = '2px solid cyan';
+        // Forca imagem
+        var img = card.querySelector('img.or-flag-img');
+        if (img) {
+          img.style.cssText = '';
+          img.style.height = '48px';
+          img.style.display = 'inline-block';
+        }
+        var span = card.querySelector('span.or-country-name');
+        if (span) {
+          span.style.cssText = '';
+          span.style.display = 'block';
+          span.style.marginTop = '6px';
+          span.style.fontSize = '16px';
+          span.style.fontWeight = '600';
+          span.style.color = 'white';
+        }
+      }
     } catch(e) {
       console.error('[ORADORES] ERRO:', e.message, e.stack);
     }
