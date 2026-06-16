@@ -531,7 +531,26 @@
 
   init();setInterval(init,15000);
 
-  function loadSession(session){currentSession=session;show('voteScreen');document.getElementById('qTitle').textContent=session.title||'—';document.getElementById('qDesc').textContent=session.description||'';const ct=document.getElementById('committeeTag');ct.textContent=(session.committee||'GERAL').toUpperCase();ct.style.display='block';['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';const cnt=document.getElementById('cnt-'+k);if(cnt)cnt.textContent='0';});if(session.votes)session.votes.forEach(addVoteItemInitial);if(session.counts)updateCounts(session.counts);startVoteTimer(session.duration_sec||120);}
+  function loadSession(session){
+  // CORREÇÃO: Força o telão a mudar de tela imediatamente assim que o socket avisa
+  show('voteScreen'); 
+  
+  currentSession=session;
+  document.getElementById('qTitle').textContent=session.title||'—';
+  document.getElementById('qDesc').textContent=session.description||'';
+  const ct=document.getElementById('committeeTag');
+  ct.textContent=(session.committee||'GERAL').toUpperCase();
+  ct.style.display='block';
+  ['favor','contra','abstencao'].forEach(k=>{
+    const el=document.getElementById('list-'+k);
+    if(el)el.innerHTML='';
+    const cnt=document.getElementById('cnt-'+k);
+    if(cnt)cnt.textContent='0';
+  });
+  if(session.votes)session.votes.forEach(addVoteItemInitial);
+  if(session.counts)updateCounts(session.counts);
+  startVoteTimer(session.duration_sec||120);
+}
   
   function addVoteItemInitial(vote) {
     const listEl=document.getElementById('list-'+vote.choice);
