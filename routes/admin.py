@@ -398,6 +398,42 @@ def crisis_deactivate():
 
 
 # ══════════════════════════════════════════════════════════════
+#  DPOs (Documento de Posição Oficial)
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/dpos')
+@login_required
+@admin_required
+def dpos_list():
+    """Lista todos os DPOs enviados pelos delegados."""
+    from models.delegation import Delegation
+    dpos = Delegation.query.filter(Delegation.dpo_uploaded == True)\
+        .order_by(Delegation.id.desc()).all()
+    return render_template('admin/dpos_list.html', dpos=dpos)
+
+
+@admin_bp.route('/dpos/<int:id>/download')
+@login_required
+@admin_required
+def dpo_download(id):
+    """Faz o download do arquivo DPO."""
+    from flask import send_file
+    from models.delegation import Delegation
+    import os
+
+    deleg = Delegation.query.get_or_404(id)
+    if not deleg.dpo_path or not os.path.isfile(deleg.dpo_path):
+        flash('Arquivo DPO não encontrado no servidor.', 'error')
+        return redirect(url_for('admin.dpos_list'))
+
+    return send_file(
+        deleg.dpo_path,
+        as_attachment=True,
+        download_name=os.path.basename(deleg.dpo_path)
+    )
+
+
+# ══════════════════════════════════════════════════════════════
 #  CRIAR CREDENCIAIS DO DELEGADO
 # ══════════════════════════════════════════════════════════════
 

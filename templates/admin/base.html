@@ -339,6 +339,12 @@
         </a>
       </li>
       <li>
+        <a href="{{ url_for('admin.dpos_list') }}"
+           class="{{ 'active' if request.endpoint == 'admin.dpos_list' or request.endpoint == 'admin.dpo_download' }}">
+          <span class="nav-icon">📄</span> DPOs
+        </a>
+      </li>
+      <li>
         <a href="{{ url_for('admin.delegate_create') }}"
            class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
           <span class="nav-icon">➕</span> Novo Delegado
