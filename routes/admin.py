@@ -473,6 +473,7 @@ def oradores_control_screen():
     """Controla exibição da lista de oradores no telão."""
     data = request.get_json(silent=True) or {}
     action = data.get('action', 'show')
+    print(f'[ORADORES] Controle telao: action={action} (por {current_user.email})')
 
     if action == 'show':
         committee_filter = data.get('committee', 'all')
@@ -492,10 +493,8 @@ def oradores_control_screen():
             } for d in oradores],
         }
         socketio.emit('oradores_show', payload, room='telao')
-        socketio.emit('oradores_show', payload, room='admin')
     else:
         socketio.emit('oradores_hide', {}, room='telao')
-        socketio.emit('oradores_hide', {}, room='admin')
 
     return jsonify({'status': 'success', 'action': action})
 

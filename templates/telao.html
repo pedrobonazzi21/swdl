@@ -573,15 +573,17 @@
   socket.on('vote_update',(data)=>{if(currentSession&&data.id===currentSession.id)renderVotes(data);});
   socket.on('vote_closed',(data)=>{if(currentSession&&data.id===currentSession.id)showResult(data);});
 
-  // Polling for oradores como fallback principal
+  // Polling para atualizar grid (NAO troca de tela automaticamente)
   async function fetchOradores() {
     try {
       const res = await fetch('/api/telao/estado');
       const data = await res.json();
-      if (data.oradores && data.oradores.length) {
-        document.getElementById('orCommittee').textContent = 'Debate';
-        renderOradores(data.oradores);
-        show('oradoresScreen');
+      if (document.getElementById('oradoresScreen').style.display === 'flex') {
+        if (data.oradores && data.oradores.length) {
+          renderOradores(data.oradores);
+        } else {
+          show('idleScreen');
+        }
       }
     } catch(e) {
       console.error('[TELAO] fetchOradores error:', e);
