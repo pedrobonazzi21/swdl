@@ -2,94 +2,380 @@
 {% block title %}Votação{% endblock %}
 
 {% block content %}
+<style>
+  /* ── POPUP DE VOTAÇÃO ──────────────────────────────────── */
+  #votePopup {
+    position: fixed; inset: 0; z-index: 9000;
+    background: rgba(10,18,48,.85); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s;
+  }
+  #votePopup.active { opacity: 1; pointer-events: all; }
+
+  .vote-modal {
+    background: var(--white); border-radius: 10px;
+    width: min(480px, 92vw); overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0,0,0,.4);
+    transform: scale(.95) translateY(16px);
+    transition: transform .35s cubic-bezier(.22,1,.36,1);
+  }
+  #votePopup.active .vote-modal { transform: scale(1) translateY(0); }
+
+  .vote-modal-header {
+    background: var(--navy); padding: 24px 28px;
+    position: relative; overflow: hidden;
+  }
+  .vote-modal-header::before {
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(circle at 90% 50%, rgba(183,148,65,.15) 0%, transparent 60%);
+  }
+  .vote-modal-tag {
+    font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
+    letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+    display:flex; align-items:center; gap:6px; margin-bottom:8px;
+    position:relative; z-index:1;
+  }
+  .vote-live-dot {
+    width:6px; height:6px; border-radius:50%; background:var(--gold);
+    animation: pulse-gold 1.2s infinite;
+  }
+  .vote-modal-title {
+    font-family:'Playfair Display',serif;
+    font-size:20px; font-weight:700; color:var(--white); line-height:1.2;
+    position:relative; z-index:1;
+  }
+  .vote-modal-desc {
+    font-size:13px; color:var(--slate); margin-top:6px;
+    position:relative; z-index:1;
+  }
+
+  .vote-modal-body { padding: 24px 28px; }
+
+  .vote-options { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+  .vote-option {
+    display:flex; align-items:center; gap:14px;
+    padding:14px 18px; border-radius:6px; cursor:pointer;
+    border: 2px solid var(--border);
+    transition: border-color .2s, background .2s, transform .15s;
+    background: var(--white);
+  }
+  .vote-option:hover { transform: translateX(4px); }
+  .vote-option.selected-favor     { border-color:var(--green); background:rgba(30,123,69,.05); }
+  .vote-option.selected-contra    { border-color:var(--red);   background:rgba(192,57,43,.05); }
+  .vote-option.selected-abstencao { border-color:var(--slate); background:rgba(177,181,203,.1); }
+
+  .vote-option-icon  { font-size:22px; flex-shrink:0; }
+  .vote-option-label { font-size:14px; font-weight:700; color:var(--navy); }
+  .vote-option-sub   { font-size:11px; color:var(--muted); margin-top:1px; }
+  .vote-option-check {
+    margin-left:auto; width:20px; height:20px; border-radius:50%;
+    border:2px solid var(--border); flex-shrink:0;
+    transition: background .2s, border-color .2s;
+    display:flex; align-items:center; justify-content:center;
+    font-size:11px; color:transparent;
+  }
+  .vote-option.selected-favor .vote-option-check     { background:var(--green); border-color:var(--green); color:white; }
+  .vote-option.selected-contra .vote-option-check    { background:var(--red);   border-color:var(--red);   color:white; }
+  .vote-option.selected-abstencao .vote-option-check { background:var(--slate); border-color:var(--slate); color:white; }
+
+  .btn-submit-vote {
+    width:100%; background:var(--navy); color:var(--white);
+    border:none; border-radius:4px; padding:14px;
+    font-family:'DM Sans',sans-serif; font-weight:700;
+    font-size:12px; letter-spacing:.08em; text-transform:uppercase;
+    cursor:pointer; transition: background .2s, transform .15s;
+  }
+  .btn-submit-vote:hover:not(:disabled) { background:var(--navy-mid); transform:translateY(-1px); }
+  .btn-submit-vote:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* ── VOTED STATE ── */
+  .vote-done {
+    text-align:center; padding:20px 0 4px;
+    display:none;
+  }
+  .vote-done-icon  { font-size:48px; margin-bottom:12px; }
+  .vote-done-title {
+    font-family:'Playfair Display',serif;
+    font-size:20px; font-weight:700; color:var(--navy); margin-bottom:6px;
+  }
+  .vote-done-sub { font-size:13px; color:var(--muted); }
+
+  /* ── SESSION CARDS ── */
+  .session-card {
+    background:var(--white); border:1px solid var(--border);
+    border-radius:6px; padding:22px 24px; margin-bottom:14px;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; flex-wrap:wrap;
+  }
+  .session-card-title  { font-size:15px; font-weight:700; color:var(--navy); }
+  .session-card-meta   { font-size:12px; color:var(--muted); margin-top:3px; }
+  .session-voted-badge {
+    font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
+    letter-spacing:.1em; text-transform:uppercase;
+    padding:5px 12px; border-radius:2px;
+  }
+
+  @keyframes pulse-gold {
+    0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(183,148,65,.5); }
+    50%      { opacity:.7; box-shadow:0 0 0 5px rgba(183,148,65,0); }
+  }
+</style>
+
+<!-- ══ POPUP DE VOTAÇÃO ══════════════════════════════════════ -->
 <div id="votePopup">
   <div class="vote-modal">
     <div class="vote-modal-header">
-      <div class="vote-modal-tag"><span class="vote-live-dot"></span> Votação em andamento</div>
-      <div class="vote-modal-title" id="popupTitle">A carregar...</div>
+      <div class="vote-modal-tag">
+        <span class="vote-live-dot"></span>
+        Votação em andamento
+      </div>
+      <div class="vote-modal-title" id="popupTitle">Carregando...</div>
+      <div class="vote-modal-desc"  id="popupDesc"></div>
     </div>
     <div class="vote-modal-body">
+
+      <!-- Opções de voto -->
       <div class="vote-options" id="voteOptions">
-        <div class="vote-option" onclick="selectVote('favor', this)">✅ <div><div class="vote-option-label">A Favor</div></div><div class="vote-option-check">✓</div></div>
-        <div class="vote-option" onclick="selectVote('contra', this)">❌ <div><div class="vote-option-label">Contra</div></div><div class="vote-option-check">✓</div></div>
-        <div class="vote-option" onclick="selectVote('abstencao', this)">🤝 <div><div class="vote-option-label">Abstenção</div></div><div class="vote-option-check">✓</div></div>
+        <div class="vote-option" data-choice="favor" onclick="selectVote('favor', this)">
+          <span class="vote-option-icon">✅</span>
+          <div>
+            <div class="vote-option-label">A Favor</div>
+            <div class="vote-option-sub">O país apoia a resolução</div>
+          </div>
+          <div class="vote-option-check">✓</div>
+        </div>
+        <div class="vote-option" data-choice="contra" onclick="selectVote('contra', this)">
+          <span class="vote-option-icon">❌</span>
+          <div>
+            <div class="vote-option-label">Contra</div>
+            <div class="vote-option-sub">O país rejeita a resolução</div>
+          </div>
+          <div class="vote-option-check">✓</div>
+        </div>
+        <div class="vote-option" data-choice="abstencao" onclick="selectVote('abstencao', this)">
+          <span class="vote-option-icon">🤝</span>
+          <div>
+            <div class="vote-option-label">Abstenção</div>
+            <div class="vote-option-sub">Não vota a favor nem contra</div>
+          </div>
+          <div class="vote-option-check">✓</div>
+        </div>
       </div>
-      <button id="submitVoteBtn" class="btn-submit-vote" disabled onclick="submitVote()">Confirmar Voto</button>
-      <div class="vote-done" id="voteDone" style="display:none;">
-        <div class="vote-done-title">Voto computado com sucesso!</div>
+
+      <button id="submitVoteBtn" class="btn-submit-vote" disabled onclick="submitVote()">
+        Confirmar Voto
+      </button>
+
+      <!-- Estado: já votou -->
+      <div class="vote-done" id="voteDone">
+        <div class="vote-done-icon" id="voteDoneIcon">✅</div>
+        <div class="vote-done-title" id="voteDoneTitle">Voto computado!</div>
+        <div class="vote-done-sub">Seu voto foi registrado com sucesso.</div>
       </div>
+
     </div>
   </div>
 </div>
 
-<div id="data-container" data-voted='{{ voted_ids | tojson | default([]) }}' style="display:none;"></div>
+<!-- ══ PÁGINA ════════════════════════════════════════════════ -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">🗳️ Votações</h1>
+    <p class="page-sub">Votações abertas e histórico da sua delegação.</p>
+  </div>
+  <a href="{{ url_for('delegate.dashboard') }}" class="btn btn-ghost">← Dashboard</a>
+</div>
+
+<!-- Sessões abertas -->
+{% set open = [] %}
+{% set voted = [] %}
+{% for s in open_sessions %}
+  {% if s.id in voted_ids %}
+    {% set voted = voted + [s] %}
+  {% else %}
+    {% set open = open + [s] %}
+  {% endif %}
+{% endfor %}
+
+{% if open %}
+  <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+              color:var(--navy);margin-bottom:12px">
+    🟢 Aguardando seu voto
+  </div>
+  {% for s in open %}
+  <div class="session-card">
+    <div>
+      <div class="session-card-title">{{ s.title }}</div>
+      <div class="session-card-meta">
+        {{ s.committee.upper() }} &nbsp;·&nbsp;
+        Aberta {{ s.created_at.strftime('%H:%M') }}
+      </div>
+    </div>
+    <button class="btn btn-gold vote-trigger"
+            data-id="{{ s.id }}"
+            data-title="{{ s.title|e }}"
+            data-desc="{{ (s.description or '')|e }}">
+      🗳️ Votar Agora
+    </button>
+  </div>
+  {% endfor %}
+{% else %}
+  <div style="background:var(--white);border:1.5px dashed rgba(16,30,76,.15);
+              border-radius:6px;padding:32px;text-align:center;
+              color:var(--muted);margin-bottom:20px">
+    <div style="font-size:32px;margin-bottom:10px">🕐</div>
+    Nenhuma votação aberta no momento.<br>
+    Você será notificado assim que uma votação começar.
+  </div>
+{% endif %}
+
+{% if voted %}
+  <div style="font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+              color:var(--muted);margin:24px 0 12px">
+    ✅ Já votei
+  </div>
+  {% for s in voted %}
+  {% set my_vote = s.votes|selectattr('delegation_id', 'equalto', delegation.id)|first if delegation else none %}
+  <div class="session-card">
+    <div>
+      <div class="session-card-title">{{ s.title }}</div>
+      <div class="session-card-meta">{{ s.committee.upper() }}</div>
+    </div>
+    {% if my_vote %}
+      {% if my_vote.choice == 'favor' %}
+        <span class="session-voted-badge badge-approved">✅ A Favor</span>
+      {% elif my_vote.choice == 'contra' %}
+        <span class="session-voted-badge badge-crisis">❌ Contra</span>
+      {% else %}
+        <span class="session-voted-badge" style="background:var(--slate);color:var(--navy)">🤝 Abstenção</span>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endfor %}
+{% endif %}
+
+{% if not open_sessions %}
+  <div style="background:var(--white);border:1px solid var(--border);
+              border-radius:6px;padding:32px;text-align:center;color:var(--muted)">
+    <div style="font-size:32px;margin-bottom:10px">📋</div>
+    Nenhuma votação realizada ainda neste evento.
+  </div>
+{% endif %}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
 <script>
   const socket = io();
-  const votedSessionIds = new Set(JSON.parse(document.getElementById('data-container').dataset.voted || '[]'));
+  socket.emit('join_delegates', {});
+
   let currentSessionId = null;
-  let selectedChoice = null;
+  let selectedChoice   = null;
 
-  // 1. Conexão e sincronização
-  socket.on('connect', () => { socket.emit('join_delegates', {}); });
-
-  // 2. Ouvir abertura de votações
-  socket.on('vote_opened', (data) => {
-    if (data && !votedSessionIds.has(data.id)) {
-      openVotePopup(data.id, data.title);
+  // ── Recebe nova votação aberta pelo admin ──────────────────
+  // Ao conectar, recebe votações já abertas
+  socket.on('open_sessions', (sessions) => {
+    if (sessions && sessions.length > 0) {
+      const s = sessions[0];
+      openVotePopup(s.id, s.title, s.description || '');
     }
   });
 
-  socket.on('open_sessions', (sessions) => {
-    sessions.forEach(s => {
-      if (!votedSessionIds.has(s.id)) openVotePopup(s.id, s.title);
-    });
+  socket.on('vote_opened', (data) => {
+    openVotePopup(data.id, data.title, data.description || '');
   });
 
-  function openVotePopup(id, title) {
+  // ── Votação encerrada ──────────────────────────────────────
+  socket.on('vote_closed', (data) => {
+    if (currentSessionId === data.id) closePopup();
+  });
+
+  // ── Botões de votação via data attributes ─────────────────
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.vote-trigger');
+    if (btn) openVotePopup(
+      parseInt(btn.dataset.id),
+      btn.dataset.title,
+      btn.dataset.desc || ''
+    );
+  });
+
+  // ── Abrir popup ────────────────────────────────────────────
+  function openVotePopup(id, title, desc) {
     currentSessionId = id;
+    selectedChoice   = null;
+
     document.getElementById('popupTitle').textContent = title;
+    document.getElementById('popupDesc').textContent  = desc;
+    document.getElementById('voteOptions').style.display  = 'flex';
+    document.getElementById('submitVoteBtn').style.display = 'block';
+    document.getElementById('voteDone').style.display     = 'none';
+    document.getElementById('submitVoteBtn').disabled     = true;
+
+    // Limpa seleção anterior
+    document.querySelectorAll('.vote-option').forEach(o => {
+      o.className = 'vote-option';
+    });
+
     document.getElementById('votePopup').classList.add('active');
   }
 
+  function closePopup() {
+    document.getElementById('votePopup').classList.remove('active');
+    currentSessionId = null;
+    selectedChoice   = null;
+  }
+
+  // Fecha ao clicar fora do modal
+  document.getElementById('votePopup').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('votePopup')) closePopup();
+  });
+
+  // ── Selecionar opção ───────────────────────────────────────
   function selectVote(choice, el) {
     selectedChoice = choice;
-    document.querySelectorAll('.vote-option').forEach(o => o.classList.remove('selected-favor', 'selected-contra', 'selected-abstencao'));
-    el.classList.add('selected-' + choice);
+    document.querySelectorAll('.vote-option').forEach(o => {
+      o.className = 'vote-option';
+    });
+    el.classList.add(`selected-${choice}`);
     document.getElementById('submitVoteBtn').disabled = false;
   }
 
-  // 3. Envio do voto com tratamento de erro
+  // ── Submeter voto ──────────────────────────────────────────
   async function submitVote() {
-    const btn = document.getElementById('submitVoteBtn');
-    btn.disabled = true;
-    btn.textContent = 'A enviar...';
+    if (!selectedChoice || !currentSessionId) return;
 
-    try {
-      const response = await fetch('/api/votar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: currentSessionId, choice: selectedChoice })
-      });
-      
-      const result = await response.json();
-      
-      if (result.ok) {
-        document.getElementById('voteOptions').style.display = 'none';
-        btn.style.display = 'none';
-        document.getElementById('voteDone').style.display = 'block';
-        setTimeout(() => location.reload(), 1500);
-      } else {
-        alert("Erro: " + (result.message || "Não foi possível registar o voto."));
-        btn.disabled = false;
-        btn.textContent = 'Confirmar Voto';
-      }
-    } catch (error) {
-      console.error("Erro na rede:", error);
-      alert("Falha de conexão. Tente novamente.");
-      btn.disabled = false;
+    const btn = document.getElementById('submitVoteBtn');
+    btn.disabled     = true;
+    btn.textContent  = 'Registrando...';
+
+    const res  = await fetch('/api/votar', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({
+        session_id: currentSessionId,
+        choice:     selectedChoice,
+      })
+    });
+    const data = await res.json();
+
+    if (data.ok) {
+      const icons  = { favor:'✅', contra:'❌', abstencao:'🤝' };
+      const labels = { favor:'Voto A Favor registrado!', contra:'Voto Contra registrado!', abstencao:'Abstenção registrada!' };
+
+      // Marca como votado localmente para não pedir de novo
+      votedSessionIds.add(currentSessionId);
+
+      document.getElementById('voteOptions').style.display   = 'none';
+      document.getElementById('submitVoteBtn').style.display = 'none';
+      document.getElementById('voteDone').style.display      = 'block';
+      document.getElementById('voteDoneIcon').textContent    = icons[selectedChoice];
+      document.getElementById('voteDoneTitle').textContent   = labels[selectedChoice];
+
+      setTimeout(() => { closePopup(); location.reload(); }, 2000);
+    } else {
+      btn.disabled    = false;
       btn.textContent = 'Confirmar Voto';
+      alert(data.error || 'Erro ao votar. Tente novamente.');
     }
   }
 </script>
