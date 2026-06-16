@@ -635,9 +635,25 @@
       oc.textContent = committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
       renderOradores(data.oradores);
       console.log('[ORADORES] cards renderizados, count:', gt.children.length);
-      console.log('[ORADORES] card html:', gt.innerHTML.substring(0, 100));
-      show('oradoresScreen');
-      console.log('[ORADORES] display apos show:', document.getElementById('oradoresScreen').style.display);
+      // FORÇA VISIBILIDADE — ignora show() e manipula direto
+      ['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(function(s) {
+        var e = document.getElementById(s);
+        if (e) e.style.display = 'none';
+      });
+      el.style.display = 'flex';
+      el.style.opacity = '1';
+      el.style.visibility = 'visible';
+      // Cria texto de debug visivel NA TELA
+      var debugMsg = document.createElement('div');
+      debugMsg.id = 'oradores-debug';
+      debugMsg.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:9999;background:red;color:white;padding:8px;font-size:14px;font-weight:bold';
+      debugMsg.textContent = 'ORADORES ATIVO - ' + data.oradores.length + ' pais(es)';
+      var old = document.getElementById('oradores-debug');
+      if (old) old.remove();
+      document.body.appendChild(debugMsg);
+      console.log('[ORADORES] display forçado, screen rect:', el.getBoundingClientRect());
+      console.log('[ORADORES] grid rect:', gt.getBoundingClientRect());
+      if (gt.children.length) console.log('[ORADORES] card rect:', gt.children[0].getBoundingClientRect());
     } catch(e) {
       console.error('[ORADORES] ERRO:', e.message, e.stack);
     }
