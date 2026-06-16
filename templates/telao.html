@@ -562,29 +562,37 @@
   function startVoteTimer(secs){clearInterval(voteInterval);voteTotal=secs||120;voteRem=voteTotal;renderVoteTimer();voteInterval=setInterval(()=>{if(voteRem>0){voteRem--;renderVoteTimer();}else clearInterval(voteInterval);},1000);}
   function renderVoteTimer(){const mm=String(Math.floor(voteRem/60)).padStart(2,'0');const ss=String(voteRem%60).padStart(2,'0');document.getElementById('timerNum').textContent=`${mm}:${ss}`;const arc=document.getElementById('timerArc');arc.style.strokeDashoffset=CIRC*(1-voteRem/voteTotal);if(voteRem<=10)arc.style.stroke='var(--red-l)';else if(voteRem<=30)arc.style.stroke='#E67E22';else arc.style.stroke='var(--gold)';}
 
-  // WEBSOCKET
-  const socket=io();socket.emit('join_telao',{});
+  // WEBSOCKET — com debug
+  console.log('[TELAO] Pagina carregada');
+  const socket=io({ transports: ['websocket', 'polling'] });
+  socket.on('connect', () => console.log('[TELAO] Socket conectado:', socket.id));
+  socket.on('connect_error', (err) => console.error('[TELAO] Erro conexao:', err.message));
+  socket.on('disconnect', (reason) => console.log('[TELAO] Socket desconectado:', reason));
+  socket.emit('join_telao',{});
   socket.on('vote_opened',(data)=>loadSession(data));
   socket.on('vote_update',(data)=>{if(currentSession&&data.id===currentSession.id)renderVotes(data);});
   socket.on('vote_closed',(data)=>{if(currentSession&&data.id===currentSession.id)showResult(data);});
 
-  async function init(){try{const res=await fetch('/api/telao/estado');const data=await res.json();if(data.session&&(!currentSession||currentSession.id!==data.session.id))loadSession(data.session);else if(data.session&&currentSession)renderVotes(data.session);if(data.ticker&&data.ticker.length)buildTicker(data.ticker);}catch(e){}}
-  init();setInterval(init,15000);
+  // Polling for oradores como fallback principal
+  async function fetchOradores() {
+    try {
+      const res = await fetch('/api/telao/estado');
+      const data = await res.json();
+      if (data.oradores && data.oradores.length) {
+        document.getElementById('orCommittee').textContent = 'Debate';
+        renderOradores(data.oradores);
+        show('oradoresScreen');
+      }
+    } catch(e) {
+      console.error('[TELAO] fetchOradores error:', e);
+    }
+  }
 
-  function loadSession(session){currentSession=session;show('voteScreen');document.getElementById('qTitle').textContent=session.title||'—';document.getElementById('qDesc').textContent=session.description||'';const ct=document.getElementById('committeeTag');ct.textContent=(session.committee||'GERAL').toUpperCase();ct.style.display='block';['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';const cnt=document.getElementById('cnt-'+k);if(cnt)cnt.textContent='0';});if(session.votes)session.votes.forEach(addVote);if(session.counts)updateCounts(session.counts);startVoteTimer(session.duration_sec||120);}
-  function renderVotes(data){['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';});if(data.votes)data.votes.forEach(addVote);if(data.counts)updateCounts(data.counts);}
-  function addVote(vote){const listEl=document.getElementById('list-'+vote.choice);if(!listEl)return;const item=document.createElement('div');item.className='t-country-item';let flag='';if(vote.flag_url&&vote.flag_url.trim())flag=`<img class="t-flag-img" src="${vote.flag_url}" onerror="this.style.display='none'" alt="">`;else if(vote.flag)flag=`<span class="t-flag-emoji">${vote.flag}</span>`;else flag=`<span class="t-flag-emoji">🌍</span>`;item.innerHTML=`${flag}<span class="t-country-name">${vote.country||'?'}</span>`;listEl.appendChild(item);const cnt=document.getElementById('cnt-'+vote.choice);if(cnt){cnt.style.transform='scale(1.3)';setTimeout(()=>cnt.style.transform='scale(1)',200);}}
-  function updateCounts(c){document.getElementById('cnt-favor').textContent=c.favor||0;document.getElementById('cnt-contra').textContent=c.contra||0;document.getElementById('cnt-abstencao').textContent=c.abstencao||0;}
-  function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abstencao/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
-  // ══════ ORADORES (Lista de Oradores) ══════
-  socket.on('oradores_show', (data) => {
-    const committee = data.committee || 'all';
-    document.getElementById('orCommittee').textContent =
-      committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
+  function renderOradores(oradores) {
     const grid = document.getElementById('orGrid');
     grid.innerHTML = '';
-    if (data.oradores) {
-      data.oradores.forEach((d, i) => {
+    if (oradores && oradores.length) {
+      oradores.forEach((d, i) => {
         const card = document.createElement('div');
         card.className = 'or-card';
         card.style.animationDelay = (i * 0.06) + 's';
@@ -600,12 +608,58 @@
         grid.appendChild(card);
       });
     }
-    document.getElementById('orCount').textContent = data.oradores ? data.oradores.length : 0;
+    document.getElementById('orCount').textContent = oradores ? oradores.length : 0;
+  }
+
+  async function init(){try{const res=await fetch('/api/telao/estado');const data=await res.json();if(data.session&&(!currentSession||currentSession.id!==data.session.id))loadSession(data.session);else if(data.session&&currentSession)renderVotes(data.session);if(data.ticker&&data.ticker.length)buildTicker(data.ticker);}catch(e){console.error('init error',e);}}
+  init();setInterval(init,15000);
+  fetchOradores();setInterval(fetchOradores,15000);
+
+  function loadSession(session){currentSession=session;show('voteScreen');document.getElementById('qTitle').textContent=session.title||'—';document.getElementById('qDesc').textContent=session.description||'';const ct=document.getElementById('committeeTag');ct.textContent=(session.committee||'GERAL').toUpperCase();ct.style.display='block';['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';const cnt=document.getElementById('cnt-'+k);if(cnt)cnt.textContent='0';});if(session.votes)session.votes.forEach(addVote);if(session.counts)updateCounts(session.counts);startVoteTimer(session.duration_sec||120);}
+  function renderVotes(data){['favor','contra','abstencao'].forEach(k=>{const el=document.getElementById('list-'+k);if(el)el.innerHTML='';});if(data.votes)data.votes.forEach(addVote);if(data.counts)updateCounts(data.counts);}
+  function addVote(vote){const listEl=document.getElementById('list-'+vote.choice);if(!listEl)return;const item=document.createElement('div');item.className='t-country-item';let flag='';if(vote.flag_url&&vote.flag_url.trim())flag=`<img class="t-flag-img" src="${vote.flag_url}" onerror="this.style.display='none'" alt="">`;else if(vote.flag)flag=`<span class="t-flag-emoji">${vote.flag}</span>`;else flag=`<span class="t-flag-emoji">🌍</span>`;item.innerHTML=`${flag}<span class="t-country-name">${vote.country||'?'}</span>`;listEl.appendChild(item);const cnt=document.getElementById('cnt-'+vote.choice);if(cnt){cnt.style.transform='scale(1.3)';setTimeout(()=>cnt.style.transform='scale(1)',200);}}
+  function updateCounts(c){document.getElementById('cnt-favor').textContent=c.favor||0;document.getElementById('cnt-contra').textContent=c.contra||0;document.getElementById('cnt-abstencao').textContent=c.abstencao||0;}
+  function showResult(data){clearInterval(voteInterval);currentSession=null;show('resultScreen');const c=data.counts||{favor:0,contra:0,abstencao:0};const max=Math.max(c.favor,c.contra,c.abstencao,1);const mH=160;document.getElementById('rTitle').textContent=data.title;document.getElementById('r-favor').textContent=c.favor;document.getElementById('r-contra').textContent=c.contra;document.getElementById('r-abs').textContent=c.abstencao;setTimeout(()=>{document.getElementById('rb-favor').style.height=(c.favor/max*mH)+'px';document.getElementById('rb-contra').style.height=(c.contra/max*mH)+'px';document.getElementById('rb-abs').style.height=(c.abstencao/max*mH)+'px';},100);const v=document.getElementById('rVerdict');if(c.favor>c.contra){v.textContent='✅ Resolução Aprovada';v.className='result-verdict v-ok';}else if(c.contra>c.favor){v.textContent='❌ Resolução Rejeitada';v.className='result-verdict v-no';}else{v.textContent='🤝 Empate';v.className='result-verdict v-tie';}document.getElementById('committeeTag').style.display='none';setTimeout(()=>show('idleScreen'),12000);}
+  // ══════ ORADORES (Lista de Oradores) ══════
+  socket.on('oradores_show', (data) => {
+    console.log('[ORADORES] show via WS', data);
+    const committee = data.committee || 'all';
+    document.getElementById('orCommittee').textContent =
+      committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
+    renderOradores(data.oradores);
     show('oradoresScreen');
   });
 
   socket.on('oradores_hide', () => {
+    console.log('[ORADORES] hide via WS');
     show('idleScreen');
+  });
+
+  socket.on('oradores_toggle', (data) => {
+    console.log('[ORADORES] toggle via WS', data);
+    if (document.getElementById('oradoresScreen').style.display === 'none') {
+      fetchOradores();
+      return;
+    }
+    if (data.orador) {
+      const card = document.createElement('div');
+      card.className = 'or-card';
+      card.id = 'or-card-' + data.delegacao.id;
+      let flag = '';
+      if (data.delegacao.flag_url && data.delegacao.flag_url.trim()) {
+        flag = `<img class="or-flag-img" src="${data.delegacao.flag_url}" onerror="this.style.display='none'" alt="">`;
+      } else if (data.delegacao.flag) {
+        flag = `<span class="or-flag-emoji">${data.delegacao.flag}</span>`;
+      } else {
+        flag = `<span class="or-flag-emoji">🌍</span>`;
+      }
+      card.innerHTML = `${flag}<span class="or-country-name">${data.delegacao.country || '?'}</span>`;
+      document.getElementById('orGrid').appendChild(card);
+    } else {
+      const card = document.getElementById('or-card-' + data.delegacao.id);
+      if (card) card.remove();
+    }
+    document.getElementById('orCount').textContent = document.getElementById('orGrid').children.length;
   });
 
   function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}

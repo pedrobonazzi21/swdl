@@ -279,14 +279,25 @@ def telao():
 
 @vote_bp.route('/api/telao/estado')
 def api_telao_estado():
-    """Estado atual para o telão: sessão aberta + votos + ticker."""
+    """Estado atual para o telão: sessão aberta + votos + ticker + oradores."""
     from models.news import News
+    from models.delegation import Delegation
     session = VoteSession.query.filter_by(status='open')\
                                .order_by(VoteSession.created_at.desc()).first()
     news    = News.query.filter_by(published=True)\
                         .order_by(News.created_at.desc()).limit(6).all()
 
+    oradores = Delegation.query.filter(Delegation.orador == True)\
+                               .order_by(Delegation.country).all()
+
     return jsonify({
         'session': session.to_dict() if session else None,
         'ticker':  [n.title for n in news],
+        'oradores': [{
+            'id':        d.id,
+            'country':   d.country or '?',
+            'flag':      d.country_flag or '',
+            'flag_url':  d.flag_url or '',
+            'committee': d.committee or '',
+        } for d in oradores],
     })

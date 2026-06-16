@@ -442,6 +442,19 @@ def oradores_toggle():
     deleg.orador = not deleg.orador
     db.session.commit()
 
+    # Se o telao estiver exibindo a lista, atualiza em tempo real
+    orador_payload = {
+        'id':        deleg.id,
+        'country':   deleg.country or '?',
+        'flag':      deleg.country_flag or '',
+        'flag_url':  deleg.flag_url or '',
+        'committee': deleg.committee or '',
+    }
+    socketio.emit('oradores_toggle', {
+        'orador': deleg.orador,
+        'delegacao': orador_payload,
+    }, room='telao')
+
     return jsonify({
         'status': 'success',
         'orador': deleg.orador,
@@ -479,8 +492,10 @@ def oradores_control_screen():
             } for d in oradores],
         }
         socketio.emit('oradores_show', payload, room='telao')
+        socketio.emit('oradores_show', payload, room='admin')
     else:
         socketio.emit('oradores_hide', {}, room='telao')
+        socketio.emit('oradores_hide', {}, room='admin')
 
     return jsonify({'status': 'success', 'action': action})
 
