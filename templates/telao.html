@@ -275,7 +275,7 @@
                      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
     /* ── ORADORES SCREEN ─────────────────────────────────── */
-    #oradoresScreen{position:absolute;inset:0;display:none;flex-direction:column}
+    #oradoresScreen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--navy-d);z-index:100}
     .or-header{padding:18px 36px 14px;border-bottom:1px solid rgba(255,255,255,.06);
                display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
                background:rgba(6,13,32,.6)}
@@ -623,11 +623,20 @@
   // ══════ ORADORES (Lista de Oradores) ══════
   socket.on('oradores_show', (data) => {
     console.log('[ORADORES] show via WS', data);
-    const committee = data.committee || 'all';
-    document.getElementById('orCommittee').textContent =
-      committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
-    renderOradores(data.oradores);
-    show('oradoresScreen');
+    try {
+      const el = document.getElementById('oradoresScreen');
+      console.log('[ORADORES] oradoresScreen existe:', !!el);
+      console.log('[ORADORES] orGrid existe:', !!document.getElementById('orGrid'));
+      const committee = data.committee || 'all';
+      document.getElementById('orCommittee').textContent =
+        committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
+      renderOradores(data.oradores);
+      console.log('[ORADORES] cards renderizados, count:', document.getElementById('orGrid').children.length);
+      show('oradoresScreen');
+      console.log('[ORADORES] show() chamado, display:', document.getElementById('oradoresScreen').style.display);
+    } catch(e) {
+      console.error('[ORADORES] ERRO:', e.message);
+    }
   });
 
   socket.on('oradores_hide', () => {
