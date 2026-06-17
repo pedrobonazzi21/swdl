@@ -572,17 +572,20 @@
   socket.on('vote_update',(data)=>{if(currentSession&&data.id===currentSession.id)renderVotes(data);});
   socket.on('vote_closed',(data)=>{if(currentSession&&data.id===currentSession.id)showResult(data);});
 
-  // Polling para atualizar grid (NAO troca de tela automaticamente)
+  // Polling para atualizar overlay (so se estiver ativo)
   async function fetchOradores() {
     try {
+      var ov = document.getElementById('oradores-overlay');
+      if (!ov) return;
       const res = await fetch('/api/telao/estado');
       const data = await res.json();
-      if (document.getElementById('oradoresScreen').style.display === 'flex') {
-        if (data.oradores && data.oradores.length) {
-          renderOradores(data.oradores);
-        } else {
-          show('idleScreen');
-        }
+      if (data.oradores && data.oradores.length) {
+        // Atualiza contador
+        var cnt = ov.querySelector('div[style*="font-size:28px"]');
+        if (cnt) cnt.textContent = data.oradores.length;
+      } else {
+        ov.remove();
+        show('idleScreen');
       }
     } catch(e) {
       console.error('[TELAO] fetchOradores error:', e);
@@ -625,80 +628,55 @@
   socket.on('oradores_show', (data) => {
     console.log('[ORADORES] show via WS', JSON.stringify(data));
     try {
-      const el = document.getElementById('oradoresScreen');
-      const gt = document.getElementById('orGrid');
-      const oc = document.getElementById('orCommittee');
-      const cn = document.getElementById('orCount');
-      console.log('[ORADORES] exists - screen:', !!el, 'grid:', !!gt, 'committee:', !!oc, 'count:', !!cn);
-      if (!el || !gt) { console.error('[ORADORES] Elementos faltando!'); return; }
-      const committee = data.committee || 'all';
-      oc.textContent = committee === 'all' ? 'Debate Geral' : 'Debate — ' + committee.toUpperCase();
-      renderOradores(data.oradores);
-      console.log('[ORADORES] cards renderizados, count:', gt.children.length);
-      // FORÇA VISIBILIDADE
-      var tmain = document.querySelector('.t-main');
-      console.log('[ORADORES] t-main rect:', tmain ? tmain.getBoundingClientRect() : 'nao achou');
-      ['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(function(s) {
+      // Esconde todas as telas
+      ['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen'].forEach(function(s) {
         var e = document.getElementById(s);
         if (e) e.style.display = 'none';
       });
-      // Forca dimensoes explicitamente via rect do t-main
-      var tr = tmain ? tmain.getBoundingClientRect() : {top:110,left:0,width:window.innerWidth,height:window.innerHeight-146};
-      el.style.cssText = ''; // limpa tudo
-      el.style.position = 'fixed';
-      el.style.top = tr.top + 'px';
-      el.style.left = tr.left + 'px';
-      el.style.width = tr.width + 'px';
-      el.style.height = tr.height + 'px';
-      el.style.display = 'block';
-      el.style.background = '#0B1535';
-      el.style.zIndex = '100';
-      el.style.border = '4px solid red';
-      el.style.overflow = 'auto';
-      el.style.padding = '24px 32px';
-      // Debug visivel na tela
+      // Remove overlay antigo se existir
+      var old = document.getElementById('oradores-overlay');
+      if (old) old.remove();
+      // Cria overlay DIRETO no body - SEM DEPENDER de CSS
+      var overlay = document.createElement('div');
+      overlay.id = 'oradores-overlay';
+      overlay.style.cssText = 'position:fixed;top:110px;left:0;right:0;bottom:36px;z-index:200;background:#0B1535;overflow:auto;padding:24px 32px';
+      // Cria header
+      var header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)';
+      var committee = data.committee || 'all';
+      header.innerHTML = '<div style="font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#C9A84C">&#9679; Lista de Oradores</div>' +
+        '<div style="font-family:\'Playfair Display\',serif;font-size:28px;font-weight:900;color:#C9A84C">' + (data.oradores ? data.oradores.length : 0) + '</div>';
+      overlay.appendChild(header);
+      // Corta grid com flex-wrap
+      var grid = document.createElement('div');
+      grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px';
+      if (data.oradores) {
+        data.oradores.forEach(function(d) {
+          var card = document.createElement('div');
+          card.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 20px;min-width:140px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:8px';
+          var flagHtml = '';
+          if (d.flag_url && d.flag_url.trim()) {
+            flagHtml = '<img src="' + d.flag_url + '" style="height:36px;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4)" onerror="this.style.display=\'none\'">';
+          } else if (d.flag) {
+            flagHtml = '<span style="font-size:44px;line-height:1">' + d.flag + '</span>';
+          } else {
+            flagHtml = '<span style="font-size:44px;line-height:1">🌍</span>';
+          }
+          card.innerHTML = flagHtml + '<span style="font-size:13px;font-weight:600;color:white;text-align:center">' + (d.country || '?') + '</span>';
+          grid.appendChild(card);
+        });
+      }
+      overlay.appendChild(grid);
+      document.body.appendChild(overlay);
+      // Debug
       var dbg = document.getElementById('oradores-debug');
       if (dbg) dbg.remove();
       dbg = document.createElement('div');
       dbg.id = 'oradores-debug';
       dbg.style.cssText = 'position:fixed;top:4px;right:4px;z-index:9999;background:red;color:white;padding:6px 12px;font-size:13px;font-weight:bold;border-radius:4px';
-      dbg.textContent = 'ORADORES: ' + data.oradores.length + ' pais(es)';
+      dbg.textContent = 'ORADORES: ' + (data.oradores ? data.oradores.length : 0) + ' pais(es)';
       document.body.appendChild(dbg);
-      console.log('[ORADORES] dimensoes forçadas via JS:', tr);
-      // Poe conteudo direto sem depender de flex
-      if (gt) {
-        gt.style.cssText = '';
-        gt.style.display = 'block';
-        gt.style.padding = '0';
-      }
-      if (gt && gt.children.length) {
-        var card = gt.children[0];
-        card.style.cssText = '';
-        card.style.display = 'inline-block';
-        card.style.margin = '8px';
-        card.style.padding = '16px 20px';
-        card.style.minWidth = '140px';
-        card.style.textAlign = 'center';
-        card.style.background = 'rgba(255,255,255,.08)';
-        card.style.borderRadius = '8px';
-        card.style.border = '2px solid cyan';
-        // Forca imagem
-        var img = card.querySelector('img.or-flag-img');
-        if (img) {
-          img.style.cssText = '';
-          img.style.height = '48px';
-          img.style.display = 'inline-block';
-        }
-        var span = card.querySelector('span.or-country-name');
-        if (span) {
-          span.style.cssText = '';
-          span.style.display = 'block';
-          span.style.marginTop = '6px';
-          span.style.fontSize = '16px';
-          span.style.fontWeight = '600';
-          span.style.color = 'white';
-        }
-      }
+      console.log('[ORADORES] overlay criado com sucesso');
     } catch(e) {
       console.error('[ORADORES] ERRO:', e.message, e.stack);
     }
@@ -706,36 +684,14 @@
 
   socket.on('oradores_hide', () => {
     console.log('[ORADORES] hide via WS', new Date().toISOString());
-    var dbg = document.getElementById('oradores-debug');
-    if (dbg) dbg.textContent = 'ORADORES HIDE RECEBIDO ' + new Date().toISOString();
+    var ov = document.getElementById('oradores-overlay');
+    if (ov) ov.remove();
     show('idleScreen');
   });
 
   socket.on('oradores_toggle', (data) => {
     console.log('[ORADORES] toggle via WS', data);
-    if (document.getElementById('oradoresScreen').style.display === 'none') {
-      fetchOradores();
-      return;
-    }
-    if (data.orador) {
-      const card = document.createElement('div');
-      card.className = 'or-card';
-      card.id = 'or-card-' + data.delegacao.id;
-      let flag = '';
-      if (data.delegacao.flag_url && data.delegacao.flag_url.trim()) {
-        flag = `<img class="or-flag-img" src="${data.delegacao.flag_url}" onerror="this.style.display='none'" alt="">`;
-      } else if (data.delegacao.flag) {
-        flag = `<span class="or-flag-emoji">${data.delegacao.flag}</span>`;
-      } else {
-        flag = `<span class="or-flag-emoji">🌍</span>`;
-      }
-      card.innerHTML = `${flag}<span class="or-country-name">${data.delegacao.country || '?'}</span>`;
-      document.getElementById('orGrid').appendChild(card);
-    } else {
-      const card = document.getElementById('or-card-' + data.delegacao.id);
-      if (card) card.remove();
-    }
-    document.getElementById('orCount').textContent = document.getElementById('orGrid').children.length;
+    fetchOradores();
   });
 
   function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
