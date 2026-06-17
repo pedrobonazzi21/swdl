@@ -150,4 +150,11 @@ def api_flag():
     return jsonify({'ok': False, 'error': 'País não encontrado'}), 404
 
 
+@api_bp.route('/noticia/<slug>')
+def public_news_page(slug):
+    """Página pública de uma notícia (redireciona para o site)."""
+    from flask import redirect
+    return redirect(f'https://swdl.onrender.com/noticia/{slug}', code=302)
+
+
 import urllib.parse
