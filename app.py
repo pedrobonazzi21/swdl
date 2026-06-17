@@ -58,13 +58,26 @@ def _run_migrations(app):
         inspector = sa.inspect(db.engine)
         conn = db.engine.connect()
 
-        # Delegation.theme_id
-        cols = [c['name'] for c in inspector.get_columns('delegations')]
-        if 'theme_id' not in cols:
-            stmt = 'ALTER TABLE delegations ADD COLUMN theme_id INTEGER REFERENCES themes(id)'
-            conn.execute(sa.text(stmt))
-            conn.commit()
-            print('[MIGRATION] Coluna delegations.theme_id criada.')
+        migs = [
+            ('delegations', 'theme_id', 'INTEGER REFERENCES themes(id)'),
+            ('news', 'slug', 'VARCHAR(100)'),
+            ('news', 'excerpt', 'VARCHAR(300)'),
+            ('news', 'cover_image', 'VARCHAR(300)'),
+            ('news', 'updated_at', 'DATETIME'),
+            ('news', 'is_crisis', 'BOOLEAN'),
+            ('news', 'committee', 'VARCHAR(30)'),
+        ]
+
+        for table, col, col_type in migs:
+            try:
+                cols = [c['name'] for c in inspector.get_columns(table)]
+                if col not in cols:
+                    stmt = f'ALTER TABLE {table} ADD COLUMN {col} {col_type}'
+                    conn.execute(sa.text(stmt))
+                    conn.commit()
+                    print(f'[MIGRATION] Coluna {table}.{col} criada.')
+            except Exception:
+                pass  # tabela pode nao existir
 
         conn.close()
 
