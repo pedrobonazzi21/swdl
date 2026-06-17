@@ -47,8 +47,7 @@ def dashboard():
             db.or_(Document.theme_id == delegation.theme_id, Document.theme_id.is_(None))
         ).order_by(Document.created_at.desc()).all()
     else:
-        documentos = Document.query.filter(Document.theme_id.is_(None))\
-            .order_by(Document.created_at.desc()).all()
+        documentos = Document.query.order_by(Document.created_at.desc()).all()
 
     return render_template('delegate/dashboard.html',
                            delegation=delegation,
