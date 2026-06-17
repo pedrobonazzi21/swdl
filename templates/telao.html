@@ -274,29 +274,6 @@
     .ch-country-name{font-size:13px;font-weight:600;color:var(--white);
                      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-    /* ── ORADORES SCREEN ─────────────────────────────────── */
-    #oradoresScreen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--navy-d);z-index:100;border:4px solid red}
-    .or-header{padding:18px 36px 14px;border-bottom:1px solid rgba(255,255,255,.06);
-               display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
-               background:rgba(6,13,32,.6)}
-    .or-header-left{display:flex;align-items:center;gap:14px}
-    .or-title-badge{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;
-                    letter-spacing:.18em;text-transform:uppercase;color:var(--gold);
-                    display:flex;align-items:center;gap:8px}
-    .or-title-text{font-family:'Playfair Display',serif;font-size:clamp(18px,2.2vw,26px);
-                   font-weight:700;color:var(--white);line-height:1.2}
-    .or-count{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;color:var(--gold);line-height:1}
-    .or-grid{flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px;
-             padding:24px 32px;overflow-y:auto}
-    .or-card{display:flex;flex-direction:column;align-items:center;gap:8px;
-             background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
-             border-radius:8px;padding:16px 20px;min-width:140px;
-             transition:background .2s,border-color .2s}
-    .or-card:hover{background:rgba(255,255,255,.07);border-color:rgba(201,168,76,.25)}
-    .or-flag-img{height:36px;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
-    .or-flag-emoji{font-size:44px;line-height:1}
-    .or-country-name{font-size:13px;font-weight:600;color:var(--white);text-align:center}
-
     /* Flash de alerta */
     #screenFlash{position:fixed;inset:0;z-index:9999;background:var(--red-l);
                  opacity:0;pointer-events:none;transition:opacity .08s}
@@ -485,20 +462,6 @@
         <div class="ch-col-body" id="chListAusente"></div>
       </div>
     </div>
-  <!-- ORADORES SCREEN -->
-  <div id="oradoresScreen">
-    <div class="or-header">
-      <div class="or-header-left">
-        <div>
-          <div class="or-title-badge"><span class="live-dot"></span> Lista de Oradores</div>
-          <div class="or-title-text" id="orCommittee">Debate</div>
-        </div>
-      </div>
-      <div class="or-count" id="orCount">0</div>
-    </div>
-    <div class="or-grid" id="orGrid"></div>
-  </div>
-
 </div>
 
 <div class="t-ticker">
@@ -592,29 +555,6 @@
     }
   }
 
-  function renderOradores(oradores) {
-    const grid = document.getElementById('orGrid');
-    grid.innerHTML = '';
-    if (oradores && oradores.length) {
-      oradores.forEach((d, i) => {
-        const card = document.createElement('div');
-        card.className = 'or-card';
-        card.style.animationDelay = (i * 0.06) + 's';
-        let flag = '';
-        if (d.flag_url && d.flag_url.trim()) {
-          flag = `<img class="or-flag-img" src="${d.flag_url}" onerror="this.style.display='none'" alt="">`;
-        } else if (d.flag) {
-          flag = `<span class="or-flag-emoji">${d.flag}</span>`;
-        } else {
-          flag = `<span class="or-flag-emoji">🌍</span>`;
-        }
-        card.innerHTML = `${flag}<span class="or-country-name">${d.country || '?'}</span>`;
-        grid.appendChild(card);
-      });
-    }
-    document.getElementById('orCount').textContent = oradores ? oradores.length : 0;
-  }
-
   async function init(){try{const res=await fetch('/api/telao/estado');const data=await res.json();if(data.session&&(!currentSession||currentSession.id!==data.session.id))loadSession(data.session);else if(data.session&&currentSession)renderVotes(data.session);if(data.ticker&&data.ticker.length)buildTicker(data.ticker);}catch(e){console.error('init error',e);}}
   init();setInterval(init,15000);
   fetchOradores();setInterval(fetchOradores,15000);
@@ -639,15 +579,12 @@
       // Cria overlay DIRETO no body - SEM DEPENDER de CSS
       var overlay = document.createElement('div');
       overlay.id = 'oradores-overlay';
-      overlay.style.cssText = 'position:fixed;top:110px;left:0;right:0;bottom:36px;z-index:200;background:#0B1535;overflow:auto;padding:24px 32px';
-      // Cria header
+      overlay.style.cssText = 'position:fixed;top:110px;left:0;right:0;bottom:36px;z-index:200;background:var(--navy-d,#0B1535);overflow:auto;padding:24px 32px';
       var header = document.createElement('div');
       header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)';
-      var committee = data.committee || 'all';
-      header.innerHTML = '<div style="font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:#C9A84C">&#9679; Lista de Oradores</div>' +
-        '<div style="font-family:\'Playfair Display\',serif;font-size:28px;font-weight:900;color:#C9A84C">' + (data.oradores ? data.oradores.length : 0) + '</div>';
+      header.innerHTML = '<div style="font-family:\'DM Sans\',sans-serif;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:var(--gold,#C9A84C)"><span class="live-dot"></span> Lista de Oradores</div>' +
+        '<div style="font-family:\'Playfair Display\',serif;font-size:28px;font-weight:900;color:var(--gold,#C9A84C)">' + (data.oradores ? data.oradores.length : 0) + '</div>';
       overlay.appendChild(header);
-      // Corta grid com flex-wrap
       var grid = document.createElement('div');
       grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px';
       if (data.oradores) {
@@ -662,21 +599,12 @@
           } else {
             flagHtml = '<span style="font-size:44px;line-height:1">🌍</span>';
           }
-          card.innerHTML = flagHtml + '<span style="font-size:13px;font-weight:600;color:white;text-align:center">' + (d.country || '?') + '</span>';
+          card.innerHTML = flagHtml + '<span style="font-size:13px;font-weight:600;color:var(--white,#fff);text-align:center">' + (d.country || '?') + '</span>';
           grid.appendChild(card);
         });
       }
       overlay.appendChild(grid);
       document.body.appendChild(overlay);
-      // Debug
-      var dbg = document.getElementById('oradores-debug');
-      if (dbg) dbg.remove();
-      dbg = document.createElement('div');
-      dbg.id = 'oradores-debug';
-      dbg.style.cssText = 'position:fixed;top:4px;right:4px;z-index:9999;background:red;color:white;padding:6px 12px;font-size:13px;font-weight:bold;border-radius:4px';
-      dbg.textContent = 'ORADORES: ' + (data.oradores ? data.oradores.length : 0) + ' pais(es)';
-      document.body.appendChild(dbg);
-      console.log('[ORADORES] overlay criado com sucesso');
     } catch(e) {
       console.error('[ORADORES] ERRO:', e.message, e.stack);
     }
@@ -694,7 +622,7 @@
     fetchOradores();
   });
 
-  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
+  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
 
   // ══════ CHAMADA (Lista de Presença) ══════
