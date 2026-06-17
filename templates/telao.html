@@ -125,6 +125,31 @@
     .idle-pulse{width:6px;height:6px;border-radius:50%;background:var(--gold);
                 animation:pulseGold 2s infinite}
 
+    /* SPEECH TIMER SCREEN */
+    #speechScreen{position:absolute;inset:0;display:none;flex-direction:column;
+                  align-items:center;justify-content:center;z-index:20}
+    #speechScreen::before{content:'';position:absolute;inset:0;pointer-events:none;
+      background:radial-gradient(ellipse at 50% 50%,rgba(201,168,76,.06) 0%,transparent 60%)}
+    .speech-ring{position:absolute;width:520px;height:520px;border-radius:50%;
+                 border:1px solid rgba(201,168,76,.12);pointer-events:none;
+                 top:50%;left:50%;transform:translate(-50%,-50%);
+                 animation:idleRing 5s ease-in-out infinite}
+    .speech-content{position:relative;z-index:1;text-align:center;display:flex;
+                    flex-direction:column;align-items:center;gap:24px}
+    .speech-label{font-family:'DM Mono',monospace;font-size:14px;font-weight:700;
+                  letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+    .speech-time{font-family:'Playfair Display',serif;
+                 font-size:clamp(80px,16vw,160px);font-weight:900;line-height:1;
+                 letter-spacing:-2px;transition:color .4s}
+    .speech-time.running{color:var(--green-l)}
+    .speech-time.warning{color:var(--gold)}
+    .speech-time.urgent{color:var(--red-l);animation:speechUrgent .5s ease-in-out infinite}
+    @keyframes speechUrgent{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+    .speech-bar-track-center{width:clamp(280px,50vw,600px);height:6px;
+                             border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+    .speech-bar-fill-center{height:100%;border-radius:3px;background:var(--green-l);
+                            transform-origin:left;transition:background .4s}
+
     /* VOTE SCREEN */
     #voteScreen{position:absolute;inset:0;display:none;flex-direction:column}
     .t-question-bar{padding:16px 36px;border-bottom:1px solid rgba(255,255,255,.06);
@@ -318,14 +343,6 @@
     <button class="t-debate-btn" id="debateToggleBtn" onclick="toggleDebate()">▶ Iniciar</button>
     <button class="t-debate-btn" onclick="resetDebate()" style="opacity:.55">↺</button>
   </div>
-  <div class="t-bar-sep"></div>
-  <div class="t-speech-section">
-    <span class="t-debate-label">🎤 Oratória</span>
-    <div class="t-speech-time idle" id="speechTime">--:--</div>
-    <div class="t-speech-bar-track">
-      <div class="t-speech-bar-fill" id="speechBar" style="transform:scaleX(0)"></div>
-    </div>
-  </div>
 </div>
 
 <div class="t-main">
@@ -340,6 +357,17 @@
       <div class="idle-logo-big">SWDL</div>
       <div class="idle-subtitle">SESI World Diplomacy League</div>
       <div class="idle-status"><span class="idle-pulse"></span> Aguardando votação</div>
+    </div>
+  </div>
+
+  <div id="speechScreen">
+    <div class="speech-ring"></div>
+    <div class="speech-content">
+      <div class="speech-label">🎤 Oratória</div>
+      <div class="speech-time" id="speechTimeCenter">--:--</div>
+      <div class="speech-bar-track-center">
+        <div class="speech-bar-fill-center" id="speechBarCenter" style="transform:scaleX(0)"></div>
+      </div>
     </div>
   </div>
 
@@ -495,24 +523,25 @@
   function startSpeech(secs){
     clearInterval(speechInterval);
     speechTotal=secs||90;
-    speechRem=speechTotal;speechRunning=true;renderSpeech();
+    speechRem=speechTotal;speechRunning=true;renderSpeech();show('speechScreen');
     speechInterval=setInterval(()=>{
       if(!speechRunning)return;speechRem--;renderSpeech();
       if(speechRem<=0){clearInterval(speechInterval);speechRunning=false;
         playSirene();flashScreen();}
     },1000);
   }
-  function resetSpeech(){clearInterval(speechInterval);speechRunning=false;speechRem=0;const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');el.textContent='--:--';el.className='t-speech-time idle';bar.style.transform='scaleX(0)';bar.style.background='var(--green-l)';}
+  function resetSpeech(){clearInterval(speechInterval);speechRunning=false;speechRem=0;const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');const elC=document.getElementById('speechTimeCenter');const barC=document.getElementById('speechBarCenter');el.textContent='--:--';el.className='t-speech-time idle';bar.style.transform='scaleX(0)';bar.style.background='var(--green-l)';if(elC)elC.textContent='--:--';if(elC)elC.className='speech-time';if(barC){barC.style.transform='scaleX(0)';barC.style.background='var(--green-l)';}show('idleScreen');}
   function renderSpeech(){
     const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');
+    const elC=document.getElementById('speechTimeCenter');const barC=document.getElementById('speechBarCenter');
     const pct=speechRem/speechTotal;
     const m=String(Math.floor(speechRem/60)).padStart(2,'0');const s=String(speechRem%60).padStart(2,'0');
-    el.textContent=`${m}:${s}`;
-    if(speechRem<=0)el.className='t-speech-time idle';
-    else if(speechRem<=10){el.className='t-speech-time urgent';bar.style.background='var(--red-l)';}
-    else if(speechRem<=speechTotal*.3){el.className='t-speech-time warning';bar.style.background='var(--gold)';}
-    else{el.className='t-speech-time running';bar.style.background='var(--green-l)';}
-    bar.style.transform=`scaleX(${Math.max(0,pct)})`;
+    el.textContent=`${m}:${s}`;if(elC)elC.textContent=`${m}:${s}`;
+    if(speechRem<=0){const c='idle';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;}
+    else if(speechRem<=10){const c='urgent';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--red-l)';if(barC)barC.style.background='var(--red-l)';}
+    else if(speechRem<=speechTotal*.3){const c='warning';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--gold)';if(barC)barC.style.background='var(--gold)';}
+    else{const c='running';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--green-l)';if(barC)barC.style.background='var(--green-l)';}
+    bar.style.transform=`scaleX(${Math.max(0,pct)})`;if(barC)barC.style.transform=`scaleX(${Math.max(0,pct)})`;
   }
 
   // CRONÔMETRO VOTAÇÃO
@@ -565,7 +594,7 @@
     console.log('[ORADORES] show via WS', JSON.stringify(data));
     try {
       // Esconde todas as telas
-      ['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen'].forEach(function(s) {
+      ['idleScreen','voteScreen','resultScreen','chamadaScreen','oradoresScreen','speechScreen'].forEach(function(s) {
         var e = document.getElementById(s);
         if (e) e.style.display = 'none';
       });
@@ -635,7 +664,7 @@
     resetSpeech();
   });
 
-  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
+  function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen','speechScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
 
   // ══════ CHAMADA (Lista de Presença) ══════
