@@ -45,9 +45,28 @@ def create_app():
         from models.document import Document
 
         db.create_all()
+        _run_migrations(app)
         _seed_admin(app)
 
     return app
+
+
+def _run_migrations(app):
+    """Migration: adiciona colunas novas em tabelas existentes."""
+    with app.app_context():
+        import sqlalchemy as sa
+        inspector = sa.inspect(db.engine)
+        conn = db.engine.connect()
+
+        # Delegation.theme_id
+        cols = [c['name'] for c in inspector.get_columns('delegations')]
+        if 'theme_id' not in cols:
+            stmt = 'ALTER TABLE delegations ADD COLUMN theme_id INTEGER REFERENCES themes(id)'
+            conn.execute(sa.text(stmt))
+            conn.commit()
+            print('[MIGRATION] Coluna delegations.theme_id criada.')
+
+        conn.close()
 
 
 def _seed_admin(app):
