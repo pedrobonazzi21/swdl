@@ -398,6 +398,38 @@ def crisis_deactivate():
 
 
 # ══════════════════════════════════════════════════════════════
+#  CRONÔMETRO DE ORATÓRIA
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/cronometro')
+@login_required
+@admin_required
+def cronometro_panel():
+    """Painel de controle do cronômetro de oratória."""
+    return render_template('admin/cronometro.html')
+
+
+# ── WebSocket direto: admin → telão ────────────────────────
+@socketio.on('admin_timer_start')
+def on_admin_timer_start(data):
+    duration = int((data or {}).get('duration', 90))
+    print(f'[CRONOMETRO WS] start duration={duration}')
+    socketio.emit('speech_timer_start', {'duration': duration}, room='telao')
+
+
+@socketio.on('admin_timer_stop')
+def on_admin_timer_stop(data):
+    print('[CRONOMETRO WS] stop')
+    socketio.emit('speech_timer_stop', {}, room='telao')
+
+
+@socketio.on('admin_timer_reset')
+def on_admin_timer_reset(data):
+    print('[CRONOMETRO WS] reset')
+    socketio.emit('speech_timer_reset', {}, room='telao')
+
+
+# ══════════════════════════════════════════════════════════════
 #  LISTA DE ORADORES
 # ══════════════════════════════════════════════════════════════
 

@@ -622,6 +622,25 @@
     fetchOradores();
   });
 
+  // ══════ CRONÔMETRO DE ORATÓRIA (controle via admin) ══════
+  socket.on('speech_timer_start', (data) => {
+    console.log('[CRONOMETRO] start via WS', data);
+    const secs = data.duration || 90;
+    document.getElementById('speechInput').value = secs;
+    startSpeech();
+  });
+
+  socket.on('speech_timer_stop', () => {
+    console.log('[CRONOMETRO] stop via WS');
+    clearInterval(speechInterval);
+    speechRunning = false;
+  });
+
+  socket.on('speech_timer_reset', () => {
+    console.log('[CRONOMETRO] reset via WS');
+    resetSpeech();
+  });
+
   function show(id){['idleScreen','voteScreen','resultScreen','chamadaScreen'].forEach(s=>{document.getElementById(s).style.display=s===id?'flex':'none';});}
   function buildTicker(items){document.getElementById('tickerInner').innerHTML=[...items,...items].map(t=>`<span class="t-ticker-item">${t}</span><span class="t-ticker-sep"> ◆ </span>`).join('');}
 
