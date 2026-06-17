@@ -10,6 +10,8 @@ from extensions import db
 from models.delegation  import Delegation
 from models.news        import News
 from models.agenda      import AgendaItem
+from models.document    import Document
+from models.theme       import Theme
 import os
 
 delegate_bp = Blueprint('delegate', __name__)
@@ -40,11 +42,20 @@ def dashboard():
     next_item    = AgendaItem.query.filter_by(status='next')\
                                    .order_by(AgendaItem.order).first()
 
+    if delegation and delegation.theme_id:
+        documentos = Document.query.filter(
+            db.or_(Document.theme_id == delegation.theme_id, Document.theme_id.is_(None))
+        ).order_by(Document.created_at.desc()).all()
+    else:
+        documentos = Document.query.filter(Document.theme_id.is_(None))\
+            .order_by(Document.created_at.desc()).all()
+
     return render_template('delegate/dashboard.html',
                            delegation=delegation,
                            recent_news=recent_news,
                            current_item=current_item,
-                           next_item=next_item)
+                           next_item=next_item,
+                           documentos=documentos)
 
 
 # ── ACEITE DA DESIGNAÇÃO ───────────────────────────────────────
@@ -135,6 +146,24 @@ def change_password():
 
     return render_template('delegate/change_password.html',
                            error=error, success=success)
+
+
+# ── DOWNLOAD DE DOCUMENTOS ─────────────────────────────────────
+@delegate_bp.route('/delegado/documentos/<int:id>/download')
+@login_required
+@delegate_required
+def documento_download(id):
+    """Download de documento enviado pelo admin."""
+    from flask import send_file
+    doc = Document.query.get_or_404(id)
+    if not os.path.isfile(doc.file_path):
+        flash('Arquivo não encontrado.', 'error')
+        return redirect(url_for('delegate.dashboard'))
+    return send_file(
+        doc.file_path,
+        as_attachment=True,
+        download_name=doc.filename(),
+    )
 
 
 # ── TOGGLE ANIMAÇÃO ────────────────────────────────────────────

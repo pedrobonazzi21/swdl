@@ -42,6 +42,7 @@ def create_app():
         from models.agenda import AgendaItem
         from models.vote import VoteSession, Vote
         from models.theme import Theme
+        from models.document import Document
 
         db.create_all()
         _seed_admin(app)

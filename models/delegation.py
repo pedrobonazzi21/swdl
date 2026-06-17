@@ -29,6 +29,8 @@ class Delegation(db.Model):
     # Lista de Oradores
     orador = db.Column(db.Boolean, default=False)
 
+    theme_id        = db.Column(db.Integer, db.ForeignKey('themes.id'), nullable=True)
+
     # Preferências do delegado
     flag_animation  = db.Column(db.Boolean, default=True)  # animação ativada?
 
