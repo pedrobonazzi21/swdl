@@ -318,7 +318,14 @@
     <button class="t-debate-btn" id="debateToggleBtn" onclick="toggleDebate()">▶ Iniciar</button>
     <button class="t-debate-btn" onclick="resetDebate()" style="opacity:.55">↺</button>
   </div>
-
+  <div class="t-bar-sep"></div>
+  <div class="t-speech-section">
+    <span class="t-debate-label">🎤 Oratória</span>
+    <div class="t-speech-time idle" id="speechTime">--:--</div>
+    <div class="t-speech-bar-track">
+      <div class="t-speech-bar-fill" id="speechBar" style="transform:scaleX(0)"></div>
+    </div>
+  </div>
 </div>
 
 <div class="t-main">
@@ -483,16 +490,16 @@
 
   // ALARME DE ORATÓRIA
   let speechTotal=90,speechRem=0,speechRunning=false,speechInterval=null;
-  function playBeep(freq=880,dur=0.4,vol=0.6){try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator();const g=ctx.createGain();osc.connect(g);g.connect(ctx.destination);osc.frequency.value=freq;g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);osc.start();osc.stop(ctx.currentTime+dur);}catch(e){}}
+  function playSirene(){try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const osc=ctx.createOscillator();const g=ctx.createGain();osc.type='sawtooth';osc.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(0.3,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+2);osc.frequency.setValueAtTime(440,ctx.currentTime);osc.frequency.linearRampToValueAtTime(880,ctx.currentTime+0.3);osc.frequency.linearRampToValueAtTime(440,ctx.currentTime+0.6);osc.frequency.linearRampToValueAtTime(880,ctx.currentTime+0.9);osc.frequency.linearRampToValueAtTime(440,ctx.currentTime+1.2);osc.frequency.linearRampToValueAtTime(880,ctx.currentTime+1.5);osc.start();osc.stop(ctx.currentTime+2);}catch(e){}}
   function flashScreen(){const el=document.getElementById('screenFlash');el.style.opacity='0.18';setTimeout(()=>el.style.opacity='0',200);}
-  function startSpeech(){
+  function startSpeech(secs){
     clearInterval(speechInterval);
-    speechTotal=parseInt(document.getElementById('speechInput').value)||90;
+    speechTotal=secs||90;
     speechRem=speechTotal;speechRunning=true;renderSpeech();
     speechInterval=setInterval(()=>{
       if(!speechRunning)return;speechRem--;renderSpeech();
       if(speechRem<=0){clearInterval(speechInterval);speechRunning=false;
-        playBeep(880,0.3);setTimeout(()=>{playBeep(880,0.3);flashScreen();},350);setTimeout(()=>{playBeep(1100,0.5);flashScreen();},700);}
+        playSirene();flashScreen();}
     },1000);
   }
   function resetSpeech(){clearInterval(speechInterval);speechRunning=false;speechRem=0;const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');el.textContent='--:--';el.className='t-speech-time idle';bar.style.transform='scaleX(0)';bar.style.background='var(--green-l)';}
@@ -614,9 +621,7 @@
   // ══════ CRONÔMETRO DE ORATÓRIA (controle via admin) ══════
   socket.on('speech_timer_start', (data) => {
     console.log('[CRONOMETRO] start via WS', data);
-    const secs = data.duration || 90;
-    document.getElementById('speechInput').value = secs;
-    startSpeech();
+    startSpeech(data.duration || 90);
   });
 
   socket.on('speech_timer_stop', () => {
