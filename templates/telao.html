@@ -530,18 +530,17 @@
         playSirene();flashScreen();}
     },1000);
   }
-  function resetSpeech(){clearInterval(speechInterval);speechRunning=false;speechRem=0;const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');const elC=document.getElementById('speechTimeCenter');const barC=document.getElementById('speechBarCenter');el.textContent='--:--';el.className='t-speech-time idle';bar.style.transform='scaleX(0)';bar.style.background='var(--green-l)';if(elC)elC.textContent='--:--';if(elC)elC.className='speech-time';if(barC){barC.style.transform='scaleX(0)';barC.style.background='var(--green-l)';}show('idleScreen');}
+  function resetSpeech(){clearInterval(speechInterval);speechRunning=false;speechRem=0;const el=document.getElementById('speechTimeCenter');const bar=document.getElementById('speechBarCenter');el.textContent='--:--';el.className='speech-time';bar.style.transform='scaleX(0)';bar.style.background='var(--green-l)';show('idleScreen');}
   function renderSpeech(){
-    const el=document.getElementById('speechTime');const bar=document.getElementById('speechBar');
-    const elC=document.getElementById('speechTimeCenter');const barC=document.getElementById('speechBarCenter');
+    const el=document.getElementById('speechTimeCenter');const bar=document.getElementById('speechBarCenter');
     const pct=speechRem/speechTotal;
     const m=String(Math.floor(speechRem/60)).padStart(2,'0');const s=String(speechRem%60).padStart(2,'0');
-    el.textContent=`${m}:${s}`;if(elC)elC.textContent=`${m}:${s}`;
-    if(speechRem<=0){const c='idle';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;}
-    else if(speechRem<=10){const c='urgent';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--red-l)';if(barC)barC.style.background='var(--red-l)';}
-    else if(speechRem<=speechTotal*.3){const c='warning';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--gold)';if(barC)barC.style.background='var(--gold)';}
-    else{const c='running';el.className='t-speech-time '+c;if(elC)elC.className='speech-time '+c;bar.style.background='var(--green-l)';if(barC)barC.style.background='var(--green-l)';}
-    bar.style.transform=`scaleX(${Math.max(0,pct)})`;if(barC)barC.style.transform=`scaleX(${Math.max(0,pct)})`;
+    el.textContent=`${m}:${s}`;
+    if(speechRem<=0)el.className='speech-time idle';
+    else if(speechRem<=10){el.className='speech-time urgent';bar.style.background='var(--red-l)';}
+    else if(speechRem<=speechTotal*.3){el.className='speech-time warning';bar.style.background='var(--gold)';}
+    else{el.className='speech-time running';bar.style.background='var(--green-l)';}
+    bar.style.transform=`scaleX(${Math.max(0,pct)})`;
   }
 
   // CRONÔMETRO VOTAÇÃO
