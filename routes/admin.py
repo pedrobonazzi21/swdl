@@ -45,12 +45,17 @@ def inject_themes():
 @login_required
 @admin_required
 def dashboard():
+    from models.student import Student
     stats = {
-        'news':         News.query.count(),
-        'inscriptions': Inscription.query.filter_by(status='pending').count(),
-        'delegations':  Delegation.query.count(),
-        'agenda':       AgendaItem.query.count(),
+        'news':          News.query.count(),
+        'inscriptions':  Inscription.query.filter_by(status='pending').count(),
+        'students':      Student.query.count(),
+        'delegations':   Delegation.query.count(),
+        'agenda':        AgendaItem.query.count(),
+        'participations': 0,
+        'certificates': Student.query.filter(Student.certificate_released == True).count(),
     }
+    recent_students     = Student.query.order_by(Student.created_at.desc()).limit(5).all()
     recent_news         = News.query.order_by(News.created_at.desc()).limit(5).all()
     pending_inscriptions = Inscription.query.filter_by(status='pending').order_by(
                            Inscription.submitted_at.desc()).limit(5).all()
@@ -59,6 +64,7 @@ def dashboard():
     return render_template('admin/dashboard.html',
                            stats=stats,
                            recent_news=recent_news,
+                           recent_students=recent_students,
                            pending_inscriptions=pending_inscriptions,
                            current_agenda=current_agenda)
 
@@ -681,10 +687,11 @@ def seed_test_delegate():
 @login_required
 @admin_required
 def delegate_create():
-    """Admin cria um delegado diretamente, sem precisar de inscrição."""
+    """Admin cria um aluno diretamente (nova versão com ID Global)."""
     from models.user        import User
     from models.inscription import Inscription
     from models.delegation  import Delegation
+    from models.student     import Student
     from datetime import datetime
     import re
 
@@ -699,15 +706,12 @@ def delegate_create():
         flag_url   = request.form.get('flag_url', '').strip()
         committee  = request.form.get('committee', '').strip()
 
-        # Valida e-mail único
         if User.query.filter_by(email=email).first():
             error = f'Já existe um usuário com o e-mail {email}.'
         else:
-            # Gera senha: primeiros 4 chars do primeiro nome + 2025
             first = re.sub(r'[^a-zA-Z]', '', name.split()[0]).lower()[:4]
             password = f'{first}2025'
 
-            # Cria inscrição já aprovada
             ins = Inscription(
                 name         = name,
                 email        = email,
@@ -719,28 +723,39 @@ def delegate_create():
             )
             db.session.add(ins)
 
-            # Cria usuário
-            user = User(name=name, email=email, role='delegate')
+            user = User(name=name, email=email, role='student')
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
 
-            # Cria delegação já com país
-            deleg = Delegation(
-                inscription_id = ins.id,
-                user_id        = user.id,
-                country        = country,
-                country_flag   = flag,
-                flag_url       = flag_url,
-                committee      = committee,
-                pair_name      = partner,
+            student = Student(
+                user_id = user.id,
+                name    = name,
+                email   = email,
             )
-            db.session.add(deleg)
+            db.session.add(student)
+            db.session.flush()
+
+            if country:
+                deleg = Delegation(
+                    inscription_id = ins.id,
+                    user_id        = user.id,
+                    country        = country,
+                    country_flag   = flag,
+                    flag_url       = flag_url,
+                    committee      = committee,
+                    pair_name      = partner,
+                )
+                db.session.add(deleg)
+                db.session.flush()
+                student.delegation_id = deleg.id
+
             db.session.commit()
 
             flash(
-                f'✅ Delegado criado! '
-                f'Login: {email} | Senha: {password}',
+                f'✅ Aluno criado! '
+                f'Login: {email} | Senha: {password} | '
+                f'ID Global: {student.global_id[:12]}...',
                 'success'
             )
             return redirect(url_for('admin.delegate_create'))

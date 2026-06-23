@@ -21,7 +21,6 @@ def create_app():
 
     # Registra blueprints
     from routes.auth     import auth_bp
-    from routes.delegate import delegate_bp
     from routes.admin    import admin_bp
     from routes.api      import api_bp
     from routes.vote     import vote_bp
@@ -30,7 +29,6 @@ def create_app():
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp,   url_prefix='/admin')
     app.register_blueprint(api_bp,     url_prefix='/api')
-    app.register_blueprint(delegate_bp)
     app.register_blueprint(vote_bp)
     app.register_blueprint(student_bp)
 

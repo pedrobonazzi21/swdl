@@ -324,12 +324,12 @@
       </li>
     </ul>
 
-    <div class="sidebar-section">Inscrições</div>
+    <div class="sidebar-section">Alunos</div>
     <ul class="sidebar-nav">
       <li>
-        <a href="{{ url_for('admin.inscriptions_list') }}"
-           class="{{ 'active' if 'inscription' in request.endpoint }}">
-          <span class="nav-icon">📋</span> Inscrições
+        <a href="{{ url_for('admin.delegate_create') }}"
+           class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
+          <span class="nav-icon">➕</span> Novo Aluno
         </a>
       </li>
       <li>
@@ -339,33 +339,25 @@
         </a>
       </li>
       <li>
-        <a href="{{ url_for('admin.dpos_list') }}"
-           class="{{ 'active' if request.endpoint == 'admin.dpos_list' or request.endpoint == 'admin.dpo_download' }}">
-          <span class="nav-icon">📄</span> DPOs
+        <a href="{{ url_for('admin.inscriptions_list') }}"
+           class="{{ 'active' if 'inscription' in request.endpoint }}">
+          <span class="nav-icon">📋</span> Inscrições
         </a>
       </li>
+    </ul>
+
+    <div class="sidebar-section">Debate</div>
+    <ul class="sidebar-nav">
       <li>
-        <a href="{{ url_for('admin.documentos_list') }}"
-           class="{{ 'active' if 'documento' in request.endpoint }}">
-          <span class="nav-icon">📁</span> Documentos
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.delegate_create') }}"
-           class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
-          <span class="nav-icon">➕</span> Novo Delegado
+        <a href="{{ url_for('admin.chamada_panel') }}"
+           class="{{ 'active' if request.endpoint == 'admin.chamada_panel' }}">
+          <span class="nav-icon">📋</span> Chamada
         </a>
       </li>
       <li>
         <a href="{{ url_for('vote.vote_list') }}"
            class="{{ 'active' if 'vote' in request.endpoint }}">
           <span class="nav-icon">🗳️</span> Votações
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.chamada_panel') }}"
-           class="{{ 'active' if request.endpoint == 'admin.chamada_panel' }}">
-          <span class="nav-icon">📋</span> Chamada
         </a>
       </li>
       <li>
@@ -380,10 +372,42 @@
           <span class="nav-icon">⏱️</span> Cronômetro
         </a>
       </li>
+    </ul>
+
+    <div class="sidebar-section">Conteúdo</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin.news_list') }}"
+           class="{{ 'active' if 'news' in request.endpoint }}">
+          <span class="nav-icon">📰</span> Notícias
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.agenda_list') }}"
+           class="{{ 'active' if 'agenda' in request.endpoint }}">
+          <span class="nav-icon">📅</span> Agenda
+        </a>
+      </li>
+      <li>
+        <a href="{{ url_for('admin.documentos_list') }}"
+           class="{{ 'active' if 'documento' in request.endpoint }}">
+          <span class="nav-icon">📁</span> Documentos
+        </a>
+      </li>
       <li>
         <a href="{{ url_for('admin.themes_list') }}"
            class="{{ 'active' if 'theme' in request.endpoint }}">
           <span class="nav-icon">🏷️</span> Temas & Debates
+        </a>
+      </li>
+    </ul>
+
+    <div class="sidebar-section">Relatórios</div>
+    <ul class="sidebar-nav">
+      <li>
+        <a href="{{ url_for('admin.dpos_list') }}"
+           class="{{ 'active' if request.endpoint == 'admin.dpos_list' or request.endpoint == 'admin.dpo_download' }}">
+          <span class="nav-icon">📄</span> DPOs Recebidos
         </a>
       </li>
     </ul>

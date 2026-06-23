@@ -29,49 +29,55 @@
     <span class="stat-tile-label">📋 Inscrições Pendentes</span>
   </div>
   <div class="stat-tile">
+    <span class="stat-tile-num">{{ stats.students }}</span>
+    <span class="stat-tile-label">🎓 Alunos Cadastrados</span>
+  </div>
+  <div class="stat-tile">
     <span class="stat-tile-num">{{ stats.delegations }}</span>
-    <span class="stat-tile-label">🌍 Delegações Criadas</span>
+    <span class="stat-tile-label">🌍 Delegações</span>
   </div>
   <div class="stat-tile">
     <span class="stat-tile-num">{{ stats.agenda }}</span>
     <span class="stat-tile-label">📅 Itens na Agenda</span>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-tile-num">{{ stats.certificates }}</span>
+    <span class="stat-tile-label">🎓 Certificados Liberados</span>
   </div>
 </div>
 
 <!-- GRID 2 COLS -->
 <div class="grid-2">
 
-  <!-- Notícias recentes -->
+  <!-- Últimos alunos cadastrados -->
   <div class="card">
     <div class="card-header">
-      <span class="card-title">Últimas Notícias</span>
-      <a href="{{ url_for('admin.news_create') }}" class="btn btn-primary btn-sm">+ Nova</a>
+      <span class="card-title">🎓 Últimos Alunos Cadastrados</span>
+      <a href="{{ url_for('admin.delegate_create') }}" class="btn btn-primary btn-sm">+ Novo</a>
     </div>
     <div class="card-body" style="padding:0">
       <table class="admin-table">
         <thead>
           <tr>
-            <th>Título</th>
-            <th>Categoria</th>
-            <th>Há</th>
+            <th>Nome</th>
+            <th>ID Global</th>
+            <th>Delegação</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          {% for n in recent_news %}
+          {% for s in recent_students %}
           <tr>
-            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-              {{ n.title }}
-            </td>
-            <td><span class="badge badge-{{ n.category }}">{{ n.category }}</span></td>
-            <td class="text-muted">{{ n.time_ago() }}</td>
+            <td style="font-weight:600">{{ s.name }}</td>
+            <td class="text-muted" style="font-family:'DM Mono',monospace;font-size:11px">{{ s.global_id[:12] }}...</td>
+            <td>{{ s.delegation.country if s.delegation else '—' }}</td>
             <td>
-              <a href="{{ url_for('admin.news_edit', id=n.id) }}" class="btn btn-ghost btn-sm">Editar</a>
+              <a href="{{ url_for('admin.delegations_list') }}" class="btn btn-ghost btn-sm">Ver</a>
             </td>
           </tr>
           {% else %}
           <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">
-            Nenhuma notícia publicada ainda.
+            Nenhum aluno cadastrado ainda.
           </td></tr>
           {% endfor %}
         </tbody>
@@ -82,7 +88,7 @@
   <!-- Inscrições pendentes -->
   <div class="card">
     <div class="card-header">
-      <span class="card-title">Inscrições Pendentes</span>
+      <span class="card-title">📋 Inscrições Pendentes</span>
       <a href="{{ url_for('admin.inscriptions_list') }}" class="btn btn-ghost btn-sm">Ver todas</a>
     </div>
     <div class="card-body" style="padding:0">
@@ -108,7 +114,7 @@
           </tr>
           {% else %}
           <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">
-            Nenhuma inscrição pendente. 🎉
+            Nenhuma inscrição pendente.
           </td></tr>
           {% endfor %}
         </tbody>

@@ -1,6 +1,6 @@
 {% extends "admin/base.html" %}
-{% block title %}Novo Delegado{% endblock %}
-{% block page_title %}Criar Delegado{% endblock %}
+{% block title %}Novo Aluno{% endblock %}
+{% block page_title %}Criar Aluno{% endblock %}
 
 {% block topbar_actions %}
   <a href="{{ url_for('admin.delegations_list') }}" class="btn btn-ghost">← Delegações</a>
@@ -19,13 +19,13 @@
         [4 letras do nome]2025
       </strong>
       — ex: <em>Ana Silva</em> → <strong style="font-family:'DM Mono',monospace">ansi2025</strong>.
-      O delegado pode trocar a senha no próprio dashboard.
+      O aluno recebe um <strong>ID Global único</strong> e pode trocar a senha no próprio dashboard.
     </div>
   </div>
 
   <div class="card">
     <div class="card-header">
-      <span class="card-title">🌍 Dados do Delegado</span>
+      <span class="card-title">🌍 Dados do Aluno</span>
     </div>
     <div class="card-body">
 
@@ -116,7 +116,7 @@
 
         <div style="display:flex;gap:8px;margin-top:8px">
           <button type="submit" class="btn btn-primary">
-            ✅ Criar Delegado e Gerar Senha
+            ✅ Criar Aluno e Gerar Senha
           </button>
           <button type="reset" class="btn btn-ghost"
                   onclick="document.getElementById('flagPreview').style.display='none'">
@@ -158,7 +158,6 @@
         flagName.textContent   = data.name;
         flagUrl.value          = data.flag_url;
         flagPreview.style.display = 'block';
-        // Atualiza o input com o nome oficial
         countryInput.value = data.name;
       } else {
         flagError.style.display = 'block';
