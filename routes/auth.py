@@ -52,7 +52,7 @@ def student_login():
     if current_user.is_authenticated:
         if current_user.role == 'student':
             return redirect(url_for('student.dashboard'))
-        return redirect(url_for('admin.dashboard'))
+        flash('Você está logado como administrador. Faça logout para acessar como aluno.', 'warning')
 
     error = None
     if request.method == 'POST':
