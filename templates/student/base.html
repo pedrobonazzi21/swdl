@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Dashboard{% endblock %} — SWDL Aluno</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy:#101E4C; --navy-dark:#0A1230; --navy-mid:#1d3461;
+      --gold:#B79441; --gold-l:#D4B060;
+      --slate:#B1B5CB; --offwhite:#F7F5F0; --offwhite2:#F0EDE6;
+      --white:#fff; --border:rgba(16,30,76,.10);
+      --text:#1a1a2e; --muted:#6B6F85;
+      --red:#C0392B; --green:#1E7B45; --orange:#D4830F;
+      --topbar-h: 64px;
+    }
+
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      font-family:'DM Sans',sans-serif;
+      background:var(--offwhite);
+      color:var(--text);
+      min-height:100vh;
+      -webkit-font-smoothing:antialiased;
+    }
+    a { color:inherit; text-decoration:none; }
+
+    .st-topbar {
+      height: var(--topbar-h);
+      background: var(--navy);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 32px;
+      position: sticky; top:0; z-index:50;
+      border-bottom: 1px solid rgba(183,148,65,.2);
+    }
+
+    .st-topbar-left { display:flex; align-items:center; gap:16px; }
+
+    .st-logo-badge {
+      width:34px; height:34px; background:var(--gold); border-radius:5px;
+      display:flex; align-items:center; justify-content:center;
+      font-family:'Playfair Display',serif; font-weight:900; font-size:13px;
+      color:var(--navy); flex-shrink:0;
+    }
+    .st-logo-text {
+      font-family:'Playfair Display',serif; font-size:13px; font-weight:700;
+      color:var(--white); line-height:1.15;
+    }
+    .st-logo-text span { color:var(--gold); font-size:11px; display:block; }
+
+    .st-topbar-nav {
+      display:flex; align-items:center; gap:2px; list-style:none;
+      margin-left:24px; overflow-x:auto;
+    }
+    .st-topbar-nav a {
+      padding:6px 12px; border-radius:3px;
+      font-size:11px; font-weight:500; white-space:nowrap;
+      color:rgba(255,255,255,.5);
+      transition:background .2s, color .2s;
+    }
+    .st-topbar-nav a:hover { background:rgba(255,255,255,.07); color:var(--white); }
+    .st-topbar-nav a.active { background:rgba(183,148,65,.15); color:var(--gold); }
+
+    .st-topbar-right { display:flex; align-items:center; gap:12px; }
+
+    .st-user-chip {
+      display:flex; align-items:center; gap:8px;
+      background:rgba(255,255,255,.06); border-radius:20px;
+      padding:5px 12px 5px 5px;
+    }
+    .st-avatar {
+      width:28px; height:28px; border-radius:50%;
+      background:var(--gold); display:flex; align-items:center; justify-content:center;
+      font-family:'Playfair Display',serif; font-size:12px; font-weight:700;
+      color:var(--navy); flex-shrink:0;
+    }
+    .st-user-name { font-size:12px; font-weight:600; color:var(--white); }
+
+    .st-logout {
+      font-size:11px; color:rgba(255,255,255,.35);
+      padding:6px 10px; border-radius:3px;
+      transition:color .2s, background .2s;
+    }
+    .st-logout:hover { color:var(--white); background:rgba(192,57,43,.25); }
+
+    .st-main { max-width:1100px; margin:0 auto; padding:40px 32px 80px; }
+
+    .flash-list { margin-bottom:20px; }
+    .flash {
+      padding:12px 16px; border-radius:4px; font-size:13px; font-weight:500;
+      margin-bottom:8px; display:flex; align-items:center; gap:10px;
+    }
+    .flash.success { background:#d4edda; color:#155724; border:1px solid #c3e6cb; }
+    .flash.info    { background:#d1ecf1; color:#0c5460; border:1px solid #bee5eb; }
+    .flash.warning { background:#fff3cd; color:#856404; border:1px solid #ffeeba; }
+    .flash.error   { background:#f8d7da; color:#721c24; border:1px solid #f5c6cb; }
+
+    .card {
+      background:var(--white); border:1px solid var(--border);
+      border-radius:6px; overflow:hidden;
+    }
+    .card-header {
+      padding:16px 22px; border-bottom:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .card-title {
+      font-family:'Playfair Display',serif;
+      font-size:16px; font-weight:700; color:var(--navy);
+    }
+    .card-body { padding:22px; }
+
+    .btn {
+      display:inline-flex; align-items:center; gap:6px;
+      font-family:'DM Sans',sans-serif; font-weight:700;
+      font-size:11px; letter-spacing:.07em; text-transform:uppercase;
+      padding:10px 20px; border-radius:3px; border:none;
+      cursor:pointer; text-decoration:none;
+      transition:transform .15s, box-shadow .15s, background .15s;
+    }
+    .btn:hover { transform:translateY(-1px); }
+    .btn-gold  { background:var(--gold); color:var(--navy); }
+    .btn-gold:hover  { background:var(--gold-l); box-shadow:0 4px 14px rgba(183,148,65,.3); }
+    .btn-navy  { background:var(--navy); color:var(--white); }
+    .btn-navy:hover  { background:var(--navy-mid); }
+    .btn-ghost { background:transparent; color:var(--navy); border:1.5px solid var(--border); }
+    .btn-ghost:hover { border-color:var(--navy); }
+    .btn-sm { padding:7px 14px; font-size:10px; }
+    .btn-green { background:var(--green); color:var(--white); }
+    .btn-green:hover { background:#156837; }
+    .btn-danger { background:var(--red); color:var(--white); }
+    .btn-danger:hover { background:#a93226; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; transform:none !important; }
+
+    .page-header {
+      display:flex; align-items:center; justify-content:space-between;
+      margin-bottom:28px; flex-wrap:wrap; gap:12px;
+    }
+    .page-title {
+      font-family:'Playfair Display',serif;
+      font-size:28px; font-weight:700; color:var(--navy);
+    }
+    .page-sub { font-size:14px; color:var(--muted); margin-top:4px; }
+
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
+    .mt-4   { margin-top:16px; }
+    .mt-6   { margin-top:24px; }
+    .mt-8   { margin-top:32px; }
+    .text-muted { color:var(--muted); font-size:12px; }
+    .mono { font-family:'DM Mono',monospace; }
+
+    .read-only-banner {
+      background:var(--orange); color:var(--white);
+      padding:10px 22px; font-size:12px; font-weight:600;
+      display:flex; align-items:center; gap:8px;
+      border-radius:4px; margin-bottom:20px;
+    }
+    .read-only-banner span { font-size:16px; }
+
+    .badge {
+      display:inline-block; font-family:'DM Mono',monospace;
+      font-size:9px; font-weight:700; letter-spacing:.08em;
+      text-transform:uppercase; padding:3px 8px; border-radius:2px;
+      color:white;
+    }
+    .badge-oficial { background:#1A5276; }
+    .badge-imprensa { background:#1E7B45; }
+    .badge-crise { background:var(--red); }
+    .badge-votacao { background:var(--navy); }
+    .badge-success { background:var(--green); }
+    .badge-warning { background:var(--orange); }
+
+    .stat-card {
+      text-align:center; padding:20px;
+    }
+    .stat-number {
+      font-family:'DM Mono',monospace; font-size:28px; font-weight:700;
+      color:var(--navy);
+    }
+    .stat-label { font-size:11px; color:var(--muted); margin-top:4px; }
+
+    .empty-state {
+      padding:40px; text-align:center; color:var(--muted);
+    }
+    .empty-state-icon { font-size:40px; margin-bottom:12px; }
+    .empty-state-title {
+      font-family:'Playfair Display',serif; font-size:18px;
+      font-weight:700; color:var(--navy); margin-bottom:6px;
+    }
+
+    @media(max-width:768px) {
+      .st-topbar { padding:0 16px; }
+      .st-topbar-nav { display:none; }
+      .st-main { padding:24px 16px 60px; }
+      .grid-2, .grid-3 { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  {% set nav_items = [
+    ('student.dashboard', '🏠', 'Dashboard'),
+    ('student.history', '📜', 'Meu Histórico'),
+    ('student.attendance', '📋', 'Presença'),
+    ('student.voting', '🗳️', 'Votação'),
+    ('student.documentos', '📁', 'Documentos'),
+    ('student.comunicados', '📰', 'Comunicados'),
+    ('student.certificados', '🎓', 'Certificados'),
+    ('student.profile', '👤', 'Perfil'),
+  ] %}
+
+  <header class="st-topbar">
+    <div class="st-topbar-left">
+      <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+        <div class="st-logo-badge">SW</div>
+        <div class="st-logo-text">
+          SWDL <span>Portal do Aluno</span>
+        </div>
+      </a>
+      <ul class="st-topbar-nav">
+        {% for endpoint, icon, label in nav_items %}
+        <li>
+          <a href="{{ url_for(endpoint) }}"
+             class="{{ 'active' if request.endpoint == endpoint }}">
+            {{ icon }} {{ label }}
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="st-topbar-right">
+      <div class="st-user-chip">
+        <div class="st-avatar">{{ current_user.name[0].upper() }}</div>
+        <div class="st-user-name">{{ current_user.name.split()[0] }}</div>
+      </div>
+      <a href="{{ url_for('auth.student_logout') }}" class="st-logout">Sair →</a>
+    </div>
+  </header>
+
+  <main class="st-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,101 @@
+{% extends "student/base.html" %}
+{% block title %}Registrar Presença{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">📋 Registrar Presença</h1>
+    <p class="page-sub">Registre sua presença na simulação.</p>
+  </div>
+</div>
+
+{% if read_only %}
+<div class="read-only-banner">
+  <span>🔒</span> Evento encerrado. A presença não pode mais ser registrada.
+</div>
+{% endif %}
+
+{% if delegation %}
+<div class="card" style="margin-bottom:20px">
+  <div class="card-body" style="text-align:center;padding:40px">
+    <div style="font-size:48px;margin-bottom:16px">
+      {% if delegation.presence_status == 'presente' or delegation.presence_status == 'votante' %}
+        ✅
+      {% else %}
+        📋
+      {% endif %}
+    </div>
+    <div style="font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:var(--navy);margin-bottom:6px">
+      {% if delegation.presence_status == 'presente' or delegation.presence_status == 'votante' %}
+        Presença Registrada
+      {% else %}
+        Registrar Presença
+      {% endif %}
+    </div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:24px">
+      {% if delegation.presence_status == 'presente' or delegation.presence_status == 'votante' %}
+        Você já registrou sua presença. Status: <strong>{{ delegation.presence_status }}</strong>
+      {% else %}
+        Sua presença ainda não foi registrada. Escolha uma das opções abaixo.
+      {% endif %}
+    </div>
+
+    {% if not read_only %}
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <form method="POST">
+        <input type="hidden" name="action" value="registrar">
+        <button type="submit" class="btn btn-green" {{ 'disabled' if delegation.presence_status != 'ausente' }}>
+          ✅ Registrar Presença
+        </button>
+      </form>
+      <form method="POST">
+        <input type="hidden" name="action" value="modo_adaptado">
+        <button type="submit" class="btn btn-navy" {{ 'disabled' if delegation.presence_status != 'ausente' }}>
+          📱 Modo Adaptado (dispositivo compartilhado)
+        </button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">ℹ️ Informações da Delegação</span>
+  </div>
+  <div class="card-body" style="padding:20px 22px">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">País</div>
+        <div style="font-size:14px;font-weight:600;color:var(--navy)">{{ delegation.country or '—' }}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Comitê</div>
+        <div style="font-size:14px;font-weight:600;color:var(--navy)">{{ delegation.committee or '—' }}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Status</div>
+        <div style="font-size:14px;font-weight:600;color:var(--navy)">{{ delegation.presence_status }}</div>
+      </div>
+      <div>
+        <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Modo Adaptado</div>
+        <div style="font-size:14px;font-weight:600;color:var(--navy)">{{ 'Ativado' if student and student.adapted_device else 'Não' }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <div class="card-body" style="text-align:center;padding:48px">
+    <div style="font-size:48px;margin-bottom:16px">⏳</div>
+    <div style="font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--navy);margin-bottom:8px">
+      Aguardando designação
+    </div>
+    <p style="font-size:14px;color:var(--muted)">
+      Você ainda não foi vinculado a uma delegação. Assim que a organização designar seu país, você poderá registrar presença.
+    </p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

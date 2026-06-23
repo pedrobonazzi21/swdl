@@ -1,0 +1,285 @@
+{% extends "student/base.html" %}
+{% block title %}Meu Dashboard{% endblock %}
+
+{% block content %}
+
+{% set committee_names = {
+  'cs':     'Conselho de Segurança',
+  'mma':    'Meio Ambiente',
+  'dhr':    'Direitos Humanos',
+  'ecosoc': 'Desenvolvimento Econômico',
+  'disec':  'Desarmamento',
+  'oms':    'Saúde Global',
+} %}
+
+<style>
+  .welcome-card {
+    background: var(--navy); border-radius: 8px;
+    padding: 28px 36px; margin-bottom: 28px;
+    position: relative; overflow: hidden;
+  }
+  .welcome-card::before {
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background: radial-gradient(circle at 85% 50%, rgba(183,148,65,.12) 0%, transparent 55%);
+  }
+  .welcome-inner { position:relative; z-index:1; }
+  .welcome-label {
+    font-family:'DM Mono',monospace; font-size:10px;
+    letter-spacing:.14em; text-transform:uppercase;
+    color:rgba(255,255,255,.4); margin-bottom:8px;
+  }
+  .welcome-name {
+    font-family:'Playfair Display',serif;
+    font-size:28px; font-weight:700; color:var(--white); line-height:1.1;
+  }
+  .welcome-name span { color:var(--gold); }
+  .welcome-global-id {
+    font-family:'DM Mono',monospace; font-size:11px;
+    color:rgba(255,255,255,.35); margin-top:6px;
+  }
+  .welcome-stats {
+    display:flex; gap:24px; margin-top:16px;
+  }
+  .welcome-stat {
+    font-size:12px; color:var(--slate);
+  }
+  .welcome-stat strong {
+    font-family:'DM Mono',monospace; font-size:16px; color:var(--gold);
+    display:block;
+  }
+
+  .quick-grid {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:28px;
+  }
+  .quick-card {
+    background:var(--white); border:1px solid var(--border);
+    border-radius:6px; padding:20px; text-align:center;
+    transition:transform .15s, box-shadow .15s;
+    cursor:pointer; text-decoration:none;
+  }
+  .quick-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,30,76,.08); }
+  .quick-icon { font-size:28px; margin-bottom:8px; }
+  .quick-label { font-size:11px; font-weight:600; color:var(--navy); }
+  .quick-count {
+    font-family:'DM Mono',monospace; font-size:13px;
+    color:var(--gold); margin-top:3px;
+  }
+
+  .agenda-now {
+    background:rgba(183,148,65,.07); border:1px solid rgba(183,148,65,.2);
+    border-radius:4px; padding:14px 16px; margin-bottom:14px;
+  }
+  .agenda-now-label {
+    font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
+    letter-spacing:.12em; text-transform:uppercase;
+    color:var(--gold); margin-bottom:4px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .pulse-dot {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--gold); display:inline-block;
+    animation:pulse-gold 1.4s infinite;
+  }
+  .agenda-now-title    { font-size:15px; font-weight:700; color:var(--navy); }
+  .agenda-now-location { font-size:12px; color:var(--muted); margin-top:4px; }
+
+  .doc-row {
+    display:flex; align-items:center; gap:12px;
+    padding:14px 20px; border-bottom:1px solid var(--border);
+  }
+  .doc-row:last-child { border-bottom:none; }
+
+  .news-row {
+    padding:14px 20px; border-bottom:1px solid var(--border);
+    display:flex; align-items:flex-start; gap:12px;
+  }
+  .news-row:last-child { border-bottom:none; }
+  .news-row-icon { font-size:18px; flex-shrink:0; margin-top:2px; }
+  .news-tag-badge {
+    color:white; font-family:'DM Mono',monospace; font-size:9px;
+    font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    padding:2px 8px; border-radius:2px; display:inline-block;
+  }
+  .news-tag-badge.crise    { background:#C0392B; }
+  .news-tag-badge.oficial  { background:#1A5276; }
+  .news-tag-badge.imprensa { background:#1E7B45; }
+  .news-tag-badge.votacao  { background:var(--navy); }
+  .news-time  { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); }
+  .news-row-title { font-size:13px; font-weight:600; color:var(--navy); line-height:1.3; }
+
+  @keyframes pulse-gold {
+    0%,100% { opacity:1; }
+    50%      { opacity:.4; }
+  }
+
+  @media(max-width:640px) {
+    .quick-grid { grid-template-columns:repeat(2,1fr); }
+    .welcome-stats { flex-direction:column; gap:8px; }
+  }
+</style>
+
+{% if read_only %}
+<div class="read-only-banner">
+  <span>🔒</span> Evento encerrado. A interface está em modo somente leitura. Nenhuma interação pode ser realizada.
+</div>
+{% endif %}
+
+<div class="welcome-card">
+  <div class="welcome-inner">
+    <div class="welcome-label">Portal do Aluno — SWDL {{ now().year if now is defined else '2025' }}</div>
+    <div class="welcome-name">Olá, <span>{{ current_user.name.split()[0] }}</span>!</div>
+    {% if student %}
+    <div class="welcome-global-id">ID Global: {{ student.global_id }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="quick-grid">
+  <a href="{{ url_for('student.history') }}" class="quick-card">
+    <div class="quick-icon">📜</div>
+    <div class="quick-label">Meu Histórico</div>
+    {% if student %}
+    <div class="quick-count">{{ student.participations|length }} registro(s)</div>
+    {% endif %}
+  </a>
+  <a href="{{ url_for('student.attendance') }}" class="quick-card">
+    <div class="quick-icon">📋</div>
+    <div class="quick-label">Registrar Presença</div>
+    {% if delegation %}
+    <div class="quick-count">{{ delegation.presence_status }}</div>
+    {% endif %}
+  </a>
+  <a href="{{ url_for('student.voting') }}" class="quick-card">
+    <div class="quick-icon">🗳️</div>
+    <div class="quick-label">Votação</div>
+    <div class="quick-count">Aberta</div>
+  </a>
+  <a href="{{ url_for('student.comunicados') }}" class="quick-card">
+    <div class="quick-icon">📰</div>
+    <div class="quick-label">Comunicados</div>
+    <div class="quick-count">{{ recent_news|length }} novo(s)</div>
+  </a>
+</div>
+
+<div class="grid-2" style="margin-bottom:28px">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📅 Agenda</span>
+    </div>
+    <div class="card-body">
+      {% if current_item %}
+        <div class="agenda-now">
+          <div class="agenda-now-label">
+            <span class="pulse-dot"></span> Acontecendo agora
+          </div>
+          <div class="agenda-now-title">{{ current_item.title }}</div>
+          {% if current_item.location %}
+          <div class="agenda-now-location">📍 {{ current_item.location }}</div>
+          {% endif %}
+        </div>
+      {% endif %}
+      {% if next_item %}
+        <div style="padding:10px 0">
+          <div style="font-size:10px;font-weight:700;letter-spacing:.1em;
+                      text-transform:uppercase;color:var(--muted);margin-bottom:6px">
+            Próxima atividade
+          </div>
+          <div style="font-size:14px;font-weight:600;color:var(--navy)">
+            {{ next_item.title }}
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">
+            🕐 {{ next_item.start_time }}
+            {% if next_item.location %} · 📍 {{ next_item.location }}{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="text-muted" style="padding:8px 0">
+          Nenhuma atividade programada no momento.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📁 Documentos Recentes</span>
+      <a href="{{ url_for('student.documentos') }}" class="btn btn-ghost btn-sm">Ver todos</a>
+    </div>
+    <div class="card-body" style="padding:0">
+      {% for doc in documentos[:3] %}
+      <div class="doc-row">
+        <span style="font-size:20px">📄</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:var(--navy)">{{ doc.title }}</div>
+          {% if doc.description %}
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ doc.description[:60] }}{% if doc.description|length > 60 %}...{% endif %}</div>
+          {% endif %}
+        </div>
+        <a href="{{ url_for('student.documento_download', id=doc.id) }}" class="btn btn-navy btn-sm">📥</a>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">📂</div>
+        <div class="empty-state-title">Nenhum documento</div>
+        <div style="font-size:13px;color:var(--muted)">Documentos serão exibidos aqui quando disponíveis.</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">📰 Últimos Comunicados</span>
+    <a href="{{ url_for('student.comunicados') }}" class="btn btn-ghost btn-sm">Ver todos</a>
+  </div>
+  <div class="card-body" style="padding:0">
+    {% set cat_icons = {'crise':'⚡','oficial':'📋','imprensa':'📰','votacao':'🗳️'} %}
+    {% for n in recent_news %}
+    <div class="news-row">
+      <span class="news-row-icon">{{ cat_icons.get(n.category, '📋') }}</span>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+          <span class="news-tag-badge {{ n.category }}">{{ n.category }}</span>
+          <span class="news-time">{{ n.time_ago() }}</span>
+        </div>
+        <div class="news-row-title">{{ n.title }}</div>
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">📭</div>
+      <div class="empty-state-title">Nenhum comunicado</div>
+      <div style="font-size:13px;color:var(--muted)">Comunicados oficiais aparecerão aqui.</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+  const sio = io();
+  sio.emit('join_students', {});
+
+  sio.on('vote_opened', (data) => {
+    const toast = document.createElement('div');
+    toast.style.cssText = `
+      position:fixed;bottom:24px;right:24px;z-index:8500;
+      background:var(--navy);color:white;border-radius:6px;
+      padding:14px 20px;box-shadow:0 8px 32px rgba(0,0,0,.3);
+      border:1px solid rgba(183,148,65,.3);
+      font-size:13px;cursor:pointer;
+      animation:toastIn .3s ease forwards;
+    `;
+    toast.innerHTML = `<strong>🗳️ ${data.title}</strong><br><span style="font-size:11px;color:rgba(255,255,255,.6)">Nova votação aberta!</span>`;
+    toast.onclick = () => { window.location.href = '{{ url_for("student.voting") }}'; };
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.transition = 'opacity .3s,transform .3s';
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(10px)';
+      setTimeout(() => toast.remove(), 300);
+    }, 6000);
+  });
+</script>
+{% endblock %}

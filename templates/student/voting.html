@@ -1,0 +1,159 @@
+{% extends "student/base.html" %}
+{% block title %}Votação{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">🗳️ Votação Eletrônica</h1>
+    <p class="page-sub">Participe das votações das resoluções em pauta.</p>
+  </div>
+</div>
+
+{% if read_only %}
+<div class="read-only-banner">
+  <span>🔒</span> Evento encerrado. A votação não está mais disponível.
+</div>
+{% endif %}
+
+{% if open_sessions %}
+  {% for session in open_sessions %}
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+      <span class="card-title">{{ session.title }}</span>
+      <span class="badge badge-votacao">Aberta</span>
+    </div>
+    <div class="card-body">
+      {% if session.description %}
+      <p style="font-size:14px;color:var(--muted);margin-bottom:20px">{{ session.description }}</p>
+      {% endif %}
+
+      {% if session.id in voted_ids %}
+        <div style="text-align:center;padding:24px;background:rgba(30,123,69,.06);border-radius:6px">
+          <div style="font-size:40px;margin-bottom:10px">✅</div>
+          <div style="font-size:16px;font-weight:700;color:var(--green)">Voto registrado</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:4px">
+            Strict Single Vote: apenas um voto por delegação.
+          </div>
+        </div>
+      {% elif delegation %}
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px" id="voteOptions">
+          <div class="v-opt" data-choice="favor" onclick="selectVote('favor',this)"
+               style="display:flex;align-items:center;gap:14px;padding:14px 18px;
+                      border-radius:6px;cursor:pointer;border:2px solid var(--border);
+                      transition:border-color .2s,background .2s,transform .15s">
+            <span style="font-size:24px">✅</span>
+            <div><div style="font-size:14px;font-weight:700;color:var(--navy)">A Favor</div>
+                 <div style="font-size:11px;color:var(--muted)">Apoia a resolução</div></div>
+            <div class="v-check" style="margin-left:auto;width:22px;height:22px;border-radius:50%;
+                 border:2px solid var(--border);display:flex;align-items:center;
+                 justify-content:center;font-size:12px;color:transparent;transition:all .2s"></div>
+          </div>
+          <div class="v-opt" data-choice="contra" onclick="selectVote('contra',this)"
+               style="display:flex;align-items:center;gap:14px;padding:14px 18px;
+                      border-radius:6px;cursor:pointer;border:2px solid var(--border);
+                      transition:border-color .2s,background .2s,transform .15s">
+            <span style="font-size:24px">❌</span>
+            <div><div style="font-size:14px;font-weight:700;color:var(--navy)">Contra</div>
+                 <div style="font-size:11px;color:var(--muted)">Rejeita a resolução</div></div>
+            <div class="v-check" style="margin-left:auto;width:22px;height:22px;border-radius:50%;
+                 border:2px solid var(--border);display:flex;align-items:center;
+                 justify-content:center;font-size:12px;color:transparent;transition:all .2s"></div>
+          </div>
+          <div class="v-opt" data-choice="abstencao" onclick="selectVote('abstencao',this)"
+               style="display:flex;align-items:center;gap:14px;padding:14px 18px;
+                      border-radius:6px;cursor:pointer;border:2px solid var(--border);
+                      transition:border-color .2s,background .2s,transform .15s">
+            <span style="font-size:24px">🤝</span>
+            <div><div style="font-size:14px;font-weight:700;color:var(--navy)">Abstenção</div>
+                 <div style="font-size:11px;color:var(--muted)">Não vota a favor nem contra</div></div>
+            <div class="v-check" style="margin-left:auto;width:22px;height:22px;border-radius:50%;
+                 border:2px solid var(--border);display:flex;align-items:center;
+                 justify-content:center;font-size:12px;color:transparent;transition:all .2s"></div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:14px;text-align:center">
+          ⚠️ Strict Single Vote: apenas <strong>um voto por delegação</strong>, independentemente do número de alunos.
+        </div>
+        <button id="submitVote" disabled onclick="submitVote({{ session.id }})"
+                class="btn btn-gold" style="width:100%;justify-content:center;padding:14px">
+          Confirmar Voto
+        </button>
+        <div id="voteResult" style="display:none;text-align:center;padding:20px 0">
+          <div id="voteResultIcon" style="font-size:44px;margin-bottom:10px"></div>
+          <div id="voteResultTitle" style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--navy)"></div>
+        </div>
+      {% else %}
+        <div style="text-align:center;padding:24px;color:var(--muted)">
+          Você precisa estar vinculado a uma delegação para votar.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card">
+  <div class="card-body" style="text-align:center;padding:48px">
+    <div style="font-size:48px;margin-bottom:16px">🗳️</div>
+    <div style="font-family:'Playfair Display',serif;font-size:20px;font-weight:700;color:var(--navy);margin-bottom:8px">
+      Nenhuma votação aberta
+    </div>
+    <p style="font-size:14px;color:var(--muted)">
+      No momento não há votações em andamento. Assim que uma votação for aberta, você será notificado.
+    </p>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  let selectedChoice = null;
+
+  function selectVote(choice, el) {
+    selectedChoice = choice;
+    const colors = {favor:'var(--green)',contra:'var(--red)',abstencao:'var(--slate)'};
+    document.querySelectorAll('.v-opt').forEach(o => {
+      o.style.border = '2px solid var(--border)';
+      o.style.background = '';
+      o.querySelector('.v-check').style.background = '';
+      o.querySelector('.v-check').style.color = 'transparent';
+      o.querySelector('.v-check').style.borderColor = 'var(--border)';
+      o.querySelector('.v-check').textContent = '';
+    });
+    el.style.border = `2px solid ${colors[choice]}`;
+    const chk = el.querySelector('.v-check');
+    chk.style.background = colors[choice];
+    chk.style.borderColor = colors[choice];
+    chk.style.color = 'white';
+    chk.textContent = '✓';
+    document.getElementById('submitVote').disabled = false;
+  }
+
+  async function submitVote(sessionId) {
+    if (!selectedChoice) return;
+    const btn = document.getElementById('submitVote');
+    btn.disabled = true; btn.textContent = 'Registrando...';
+    try {
+      const res = await fetch('/api/votar', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({session_id: sessionId, choice: selectedChoice})
+      });
+      const data = await res.json();
+      if (data.ok) {
+        const icons = {favor:'✅',contra:'❌',abstencao:'🤝'};
+        const labels = {favor:'A Favor registrado!',contra:'Contra registrado!',abstencao:'Abstenção registrada!'};
+        document.getElementById('voteOptions').style.display = 'none';
+        document.getElementById('submitVote').style.display = 'none';
+        document.getElementById('voteResult').style.display = 'block';
+        document.getElementById('voteResultIcon').textContent = icons[selectedChoice];
+        document.getElementById('voteResultTitle').textContent = labels[selectedChoice];
+      } else {
+        btn.disabled = false; btn.textContent = 'Confirmar Voto';
+        alert(data.error || 'Erro ao votar.');
+      }
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Confirmar Voto';
+      alert('Erro de conexão. Tente novamente.');
+    }
+  }
+</script>
+{% endblock %}

@@ -77,3 +77,35 @@ def delegate_login():
 def delegate_logout():
     logout_user()
     return redirect(url_for('auth.delegate_login'))
+
+
+# ── LOGIN ALUNO ─────────────────────────────────────────────────
+@auth_bp.route('/aluno/login', methods=['GET', 'POST'])
+def student_login():
+    if current_user.is_authenticated:
+        if current_user.role == 'student':
+            return redirect(url_for('student.dashboard'))
+        return redirect(url_for('admin.dashboard'))
+
+    error = None
+    if request.method == 'POST':
+        email    = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
+        remember = bool(request.form.get('remember'))
+
+        user = User.query.filter_by(email=email, role='student').first()
+
+        if user and user.check_password(password) and user.is_active:
+            login_user(user, remember=remember)
+            return redirect(url_for('student.dashboard'))
+        else:
+            error = 'E-mail ou senha incorretos.'
+
+    return render_template('student/login.html', error=error)
+
+
+@auth_bp.route('/aluno/logout')
+@login_required
+def student_logout():
+    logout_user()
+    return redirect(url_for('auth.student_login'))

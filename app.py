@@ -25,12 +25,14 @@ def create_app():
     from routes.admin    import admin_bp
     from routes.api      import api_bp
     from routes.vote     import vote_bp
+    from routes.student  import student_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp,   url_prefix='/admin')
     app.register_blueprint(api_bp,     url_prefix='/api')
     app.register_blueprint(delegate_bp)
     app.register_blueprint(vote_bp)
+    app.register_blueprint(student_bp)
 
     # Cria as tabelas se não existirem
     with app.app_context():
@@ -43,6 +45,8 @@ def create_app():
         from models.vote import VoteSession, Vote
         from models.theme import Theme
         from models.document import Document
+        from models.student import Student
+        from models.participation import ParticipationHistory
 
         db.create_all()
         _run_migrations(app)
@@ -66,6 +70,11 @@ def _run_migrations(app):
             ('news', 'updated_at', 'DATETIME'),
             ('news', 'is_crisis', 'BOOLEAN'),
             ('news', 'committee', 'VARCHAR(30)'),
+            ('students', 'read_only', 'BOOLEAN DEFAULT 0'),
+            ('students', 'adapted_device', 'BOOLEAN DEFAULT 0'),
+            ('students', 'certificate_hash', 'VARCHAR(128)'),
+            ('students', 'certificate_url', 'VARCHAR(500)'),
+            ('students', 'certificate_released', 'BOOLEAN DEFAULT 0'),
         ]
 
         for table, col, col_type in migs:

@@ -1,0 +1,68 @@
+{% extends "student/base.html" %}
+{% block title %}Meu Perfil{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">👤 Meu Perfil</h1>
+    <p class="page-sub">Suas informações de acesso e identidade global.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Informações Pessoais</span>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Nome</div>
+          <div style="font-size:16px;font-weight:600;color:var(--navy)">{{ current_user.name }}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">E-mail</div>
+          <div style="font-size:16px;font-weight:600;color:var(--navy)">{{ current_user.email }}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Tipo de Acesso</div>
+          <div style="font-size:16px;font-weight:600;color:var(--navy)">Aluno</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Identidade Global</span>
+    </div>
+    <div class="card-body">
+      {% if student %}
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">ID Global</div>
+          <div style="font-family:'DM Mono',monospace;font-size:12px;font-weight:600;color:var(--navy);word-break:break-all">
+            {{ student.global_id }}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">
+            Identificador único e permanente. Vincula todo o seu histórico entre edições.
+          </div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Membro desde</div>
+          <div style="font-size:16px;font-weight:600;color:var(--navy)">{{ student.created_at.strftime('%d/%m/%Y') if student.created_at else '—' }}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Participações</div>
+          <div style="font-size:16px;font-weight:600;color:var(--navy)">{{ student.participations|length }} edição(ões)</div>
+        </div>
+      </div>
+      {% else %}
+      <div style="text-align:center;padding:20px;color:var(--muted)">
+        Perfil de aluno não encontrado. Entre em contato com a organização.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
