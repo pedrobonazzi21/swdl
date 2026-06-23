@@ -124,35 +124,63 @@
 
 </div>
 
-<!-- AGENDA ATUAL -->
-<div class="card mt-8">
-  <div class="card-header">
-    <span class="card-title">📅 Status da Agenda Agora</span>
-    <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost btn-sm">Gerenciar</a>
-  </div>
-  <div class="card-body">
-    {% if current_agenda %}
-      <div style="display:flex;align-items:center;gap:16px">
-        <span class="badge badge-now" style="font-size:11px;padding:6px 14px">▶ Agora</span>
-        <div>
-          <div style="font-weight:700;font-size:16px;color:var(--navy)">
-            {{ current_agenda.title }}
-          </div>
-          <div class="text-muted" style="margin-top:3px">
-            {{ current_agenda.start_time }}
-            {% if current_agenda.end_time %} – {{ current_agenda.end_time }}{% endif %}
-            {% if current_agenda.location %} · 📍 {{ current_agenda.location }}{% endif %}
+<!-- GRID 2: AGENDA E INVOCAÇÃO -->
+<div class="grid-2 mt-8">
+
+  <!-- AGENDA ATUAL -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📅 Status da Agenda Agora</span>
+      <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost btn-sm">Gerenciar</a>
+    </div>
+    <div class="card-body">
+      {% if current_agenda %}
+        <div style="display:flex;align-items:center;gap:16px">
+          <span class="badge badge-now" style="font-size:11px;padding:6px 14px;background:#D4830F;color:#fff">▶ Agora</span>
+          <div>
+            <div style="font-weight:700;font-size:16px;color:var(--navy)">
+              {{ current_agenda.title }}
+            </div>
+            <div class="text-muted" style="margin-top:3px">
+              {{ current_agenda.start_time }}
+              {% if current_agenda.end_time %} – {{ current_agenda.end_time }}{% endif %}
+              {% if current_agenda.location %} · 📍 {{ current_agenda.location }}{% endif %}
+            </div>
           </div>
         </div>
-      </div>
-    {% else %}
-      <p class="text-muted">Nenhuma atividade marcada como "Agora" no momento.
-        <a href="{{ url_for('admin.agenda_list') }}" style="color:var(--navy);font-weight:600">
-          Atualizar agenda →
-        </a>
-      </p>
-    {% endif %}
+      {% else %}
+        <p class="text-muted">Nenhuma atividade marcada como "Agora" no momento.
+          <a href="{{ url_for('admin.agenda_list') }}" style="color:var(--navy);font-weight:600">
+            Atualizar agenda →
+          </a>
+        </p>
+      {% endif %}
+    </div>
   </div>
+
+  <!-- INVOCAÇÃO ATIVA -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📡 Invocação Ativa de Sessão</span>
+    </div>
+    <div class="card-body">
+      <p class="text-muted" style="margin-bottom:16px;">
+        Force o redirecionamento imediato de todos os alunos conectados para uma tela específica.
+      </p>
+      <form method="POST" action="{{ url_for('admin.invocar_sessao') }}" style="display:flex;gap:10px;align-items:center;">
+        <select name="target_url" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:3px;outline:none;">
+          <option value="/student/presenca">Chamada (Presença)</option>
+          <option value="/student/votacao">Painel de Votação</option>
+          <option value="/student">Dashboard Inicial</option>
+          <option value="/student/documentos">Documentos</option>
+        </select>
+        <button type="submit" class="btn btn-navy" onclick="return confirm('Isso vai redirecionar a tela de todos os alunos instantaneamente. Continuar?');">
+          Invocar Alunos
+        </button>
+      </form>
+    </div>
+  </div>
+
 </div>
 
 {% endblock %}

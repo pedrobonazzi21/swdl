@@ -937,3 +937,24 @@ def documento_deletar(id):
     db.session.commit()
     flash('Documento deletado.', 'info')
     return redirect(url_for('admin.documentos_list'))
+
+
+# ══════════════════════════════════════════════════════════════
+#  INVOCAÇÃO ATIVA DE SESSÕES
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/invocar', methods=['POST'])
+@login_required
+@admin_required
+def invocar_sessao():
+    """Redireciona os alunos ativos para a URL fornecida."""
+    target_url = request.form.get('target_url', '').strip()
+    if not target_url:
+        flash('A URL de destino é obrigatória para invocar a sessão.', 'error')
+        return redirect(url_for('admin.dashboard'))
+    
+    # Emite para todos os alunos na sala 'all_students'
+    socketio.emit('invoke_session', {'url': target_url}, room='all_students')
+    
+    flash(f'Alunos invocados para a sessão: {target_url}', 'success')
+    return redirect(url_for('admin.dashboard'))

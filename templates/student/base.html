@@ -253,5 +253,40 @@
     {% block content %}{% endblock %}
   </main>
 
+  <!-- Global Socket.IO for Students -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+  <script>
+    const sio = io();
+    sio.emit('join_students', {});
+
+    // Ouvinte para a Invocação Ativa de Sessão
+    sio.on('invoke_session', (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+      }
+    });
+
+    sio.on('vote_opened', (data) => {
+      const toast = document.createElement('div');
+      toast.style.cssText = `
+        position:fixed;bottom:24px;right:24px;z-index:8500;
+        background:var(--navy);color:white;border-radius:6px;
+        padding:14px 20px;box-shadow:0 8px 32px rgba(0,0,0,.3);
+        border:1px solid rgba(183,148,65,.3);
+        font-size:13px;cursor:pointer;
+        animation:toastIn .3s ease forwards;
+      `;
+      toast.innerHTML = `<strong>🗳️ ${data.title}</strong><br><span style="font-size:11px;color:rgba(255,255,255,.6)">Nova votação aberta!</span>`;
+      toast.onclick = () => { window.location.href = '{{ url_for("student.voting") }}'; };
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity .3s,transform .3s';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 6000);
+    });
+  </script>
+
 </body>
 </html>
