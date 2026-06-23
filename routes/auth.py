@@ -47,7 +47,7 @@ def logout():
 
 
 # ── LOGIN ALUNO ─────────────────────────────────────────────────
-@auth_bp.route('/aluno/login', methods=['GET', 'POST'])
+@auth_bp.route('/student/login', methods=['GET', 'POST'])
 def student_login():
     if current_user.is_authenticated:
         if current_user.role == 'student':
@@ -71,7 +71,7 @@ def student_login():
     return render_template('student/login.html', error=error)
 
 
-@auth_bp.route('/aluno/logout')
+@auth_bp.route('/student/logout')
 @login_required
 def student_logout():
     logout_user()

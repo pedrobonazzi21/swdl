@@ -43,7 +43,7 @@ def check_read_only(student):
 
 
 # ── DASHBOARD ──────────────────────────────────────────────────
-@student_bp.route('/aluno')
+@student_bp.route('/student')
 @login_required
 @student_required
 def dashboard():
@@ -75,7 +75,7 @@ def dashboard():
 
 
 # ── MEU HISTÓRICO ──────────────────────────────────────────────
-@student_bp.route('/aluno/historico')
+@student_bp.route('/student/historico')
 @login_required
 @student_required
 def history():
@@ -92,7 +92,7 @@ def history():
 
 
 # ── PRESENÇA ───────────────────────────────────────────────────
-@student_bp.route('/aluno/presenca', methods=['GET', 'POST'])
+@student_bp.route('/student/presenca', methods=['GET', 'POST'])
 @login_required
 @student_required
 def attendance():
@@ -124,7 +124,7 @@ def attendance():
 
 
 # ── VOTAÇÃO ────────────────────────────────────────────────────
-@student_bp.route('/aluno/votacao')
+@student_bp.route('/student/votacao')
 @login_required
 @student_required
 def voting():
@@ -154,7 +154,7 @@ def voting():
 
 
 # ── DOCUMENTOS ─────────────────────────────────────────────────
-@student_bp.route('/aluno/documentos')
+@student_bp.route('/student/documentos')
 @login_required
 @student_required
 def documentos():
@@ -175,7 +175,7 @@ def documentos():
                            documentos=docs)
 
 
-@student_bp.route('/aluno/documentos/<int:id>/download')
+@student_bp.route('/student/documentos/<int:id>/download')
 @login_required
 @student_required
 def documento_download(id):
@@ -193,7 +193,7 @@ def documento_download(id):
 
 
 # ── COMUNICADOS ────────────────────────────────────────────────
-@student_bp.route('/aluno/comunicados')
+@student_bp.route('/student/comunicados')
 @login_required
 @student_required
 def comunicados():
@@ -204,7 +204,7 @@ def comunicados():
 
 
 # ── CERTIFICADOS ───────────────────────────────────────────────
-@student_bp.route('/aluno/certificados')
+@student_bp.route('/student/certificados')
 @login_required
 @student_required
 def certificados():
@@ -214,7 +214,7 @@ def certificados():
 
 
 # ── PERFIL ─────────────────────────────────────────────────────
-@student_bp.route('/aluno/perfil')
+@student_bp.route('/student/perfil')
 @login_required
 @student_required
 def profile():
@@ -224,7 +224,7 @@ def profile():
 
 
 # ── API: registrar presença (AJAX) ─────────────────────────────
-@student_bp.route('/api/aluno/presenca', methods=['POST'])
+@student_bp.route('/api/student/presenca', methods=['POST'])
 @login_required
 @student_required
 def api_attendance():
