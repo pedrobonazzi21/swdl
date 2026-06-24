@@ -878,6 +878,7 @@ def documento_enviar():
     description = request.form.get('description', '').strip()
     theme_id = request.form.get('theme_id', '').strip()
     theme_id = int(theme_id) if theme_id else None
+    category = request.form.get('category', 'guias').strip()
 
     file = request.files.get('file')
     if not file or not file.filename:
@@ -901,6 +902,7 @@ def documento_enviar():
         title=title,
         description=description,
         file_path=filepath,
+        category=category,
         theme_id=theme_id,
     )
     db.session.add(doc)

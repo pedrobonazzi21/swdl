@@ -17,6 +17,7 @@
         <tr>
           <th>Título</th>
           <th>Descrição</th>
+          <th>Categoria</th>
           <th>Tema</th>
           <th>Arquivo</th>
           <th>Enviado em</th>
@@ -29,8 +30,13 @@
           <td><strong>{{ doc.title }}</strong></td>
           <td><span class="text-muted">{{ doc.description or '—' }}</span></td>
           <td>
+            {% set cat_colors = {'guias': 'badge-oficial', 'comunicados': 'badge-warning', 'resolucoes': 'badge-success', 'mesa': 'badge-crise'} %}
+            {% set cat_labels = {'guias': 'Guia', 'comunicados': 'Comunicado', 'resolucoes': 'Resolução', 'mesa': 'Mesa'} %}
+            <span class="badge {{ cat_colors.get(doc.category, 'badge-votacao') }}">{{ cat_labels.get(doc.category, 'Doc') }}</span>
+          </td>
+          <td>
             {% if doc.theme %}
-              <span class="badge badge-oficial">{{ doc.theme.name }}</span>
+              <span class="badge badge-votacao">{{ doc.theme.name }}</span>
             {% else %}
               <span class="text-muted">Geral</span>
             {% endif %}
@@ -76,6 +82,15 @@
           {% for t in available_themes %}
           <option value="{{ t.id }}">{{ t.name }}</option>
           {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Categoria</label>
+        <select name="category">
+          <option value="guias">Guias de Estudo</option>
+          <option value="comunicados">Comunicados</option>
+          <option value="resolucoes">Resoluções</option>
+          <option value="mesa">Documentos da Mesa</option>
         </select>
       </div>
       <div class="form-group">

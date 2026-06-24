@@ -73,6 +73,7 @@ def _run_migrations(app):
             ('students', 'certificate_hash', 'VARCHAR(128)'),
             ('students', 'certificate_url', 'VARCHAR(500)'),
             ('students', 'certificate_released', 'BOOLEAN DEFAULT 0'),
+            ('documents', 'category', 'VARCHAR(50) DEFAULT "guias"'),
         ]
 
         for table, col, col_type in migs:

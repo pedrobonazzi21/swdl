@@ -8,6 +8,7 @@ class Document(db.Model):
     title       = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, default='')
     file_path   = db.Column(db.String(500), nullable=False)
+    category    = db.Column(db.String(50), default='guias')
     theme_id    = db.Column(db.Integer, db.ForeignKey('themes.id'), nullable=True)
     created_at  = db.Column(db.DateTime, default=datetime.utcnow)
 

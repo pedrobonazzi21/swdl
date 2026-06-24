@@ -20,8 +20,11 @@
         <div style="font-size:13px;color:var(--muted);margin-top:3px">{{ doc.description }}</div>
         {% endif %}
         <div style="font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:12px;flex-wrap:wrap">
+          {% set cat_colors = {'guias': 'badge-oficial', 'comunicados': 'badge-warning', 'resolucoes': 'badge-success', 'mesa': 'badge-crise'} %}
+          {% set cat_labels = {'guias': 'Guia', 'comunicados': 'Comunicado', 'resolucoes': 'Resolução', 'mesa': 'Mesa'} %}
+          <span class="badge {{ cat_colors.get(doc.category, 'badge-votacao') }}">{{ cat_labels.get(doc.category, 'Doc') }}</span>
           {% if doc.theme %}
-          <span class="badge badge-oficial">{{ doc.theme.name }}</span>
+          <span class="badge badge-votacao">{{ doc.theme.name }}</span>
           {% endif %}
           <span>📅 {{ doc.created_at.strftime('%d/%m/%Y') }}</span>
         </div>
