@@ -19,7 +19,7 @@
       --text:      #1a1a2e;
       --muted:     #6B6F85;
       --border:    rgba(16,30,76,.10);
-      --sidebar-w: 240px;
+      --sidebar-w: 260px;
       --red:    #C0392B;
       --green:  #1E7B45;
       --orange: #CA6F1E;
@@ -37,16 +37,28 @@
     a { color:inherit; text-decoration:none; }
 
     /* ── LAYOUT ──────────────────────────────────────────────── */
-    .admin-wrap { display:flex; min-height:100vh; }
+    .admin-wrap { min-height:100vh; }
 
-    /* ── SIDEBAR ─────────────────────────────────────────────── */
+    /* ── SIDEBAR (slide-in) ──────────────────────────────────── */
     .sidebar {
       width: var(--sidebar-w);
       background: var(--navy-dark);
       display: flex; flex-direction: column;
       position: fixed; top:0; left:0; bottom:0;
-      z-index: 50; overflow-y:auto;
+      z-index: 100; overflow-y:auto;
+      transform: translateX(-100%);
+      transition: transform .25s cubic-bezier(.4,0,.2,1);
+      box-shadow: 4px 0 24px rgba(0,0,0,.2);
     }
+    .sidebar.open { transform: translateX(0); }
+
+    /* Sidebar overlay */
+    .sidebar-overlay {
+      position: fixed; inset:0; z-index:90;
+      background: rgba(0,0,0,.35); opacity:0; pointer-events:none;
+      transition: opacity .25s;
+    }
+    .sidebar-overlay.open { opacity:1; pointer-events:auto; }
 
     .sidebar-logo {
       padding: 16px 16px 12px;
@@ -142,7 +154,6 @@
 
     /* ── MAIN CONTENT ────────────────────────────────────────── */
     .admin-main {
-      margin-left: var(--sidebar-w);
       flex:1; display:flex; flex-direction:column; min-height:100vh;
     }
 
@@ -150,16 +161,35 @@
     .admin-topbar {
       background: var(--white);
       border-bottom: 1px solid var(--border);
-      padding: 0 32px;
-      height: 60px;
-      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px 0 16px;
+      height: 56px;
+      display: flex; align-items: center; gap: 12px;
       position: sticky; top:0; z-index:40;
     }
     .admin-topbar-title {
       font-family:'Playfair Display',serif;
       font-size:18px; font-weight:700; color:var(--navy);
+      flex:1;
     }
     .topbar-actions { display:flex; gap:8px; }
+
+    /* Hamburger */
+    .hamburger {
+      width: 36px; height: 36px; flex-shrink:0;
+      background: transparent; border: none; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; border-radius: 4px;
+      transition: background .15s;
+    }
+    .hamburger:hover { background: rgba(16,30,76,.05); }
+    .hamburger span {
+      display: block; width: 18px; height: 2px;
+      background: var(--navy); border-radius: 1px;
+      transition: transform .2s, opacity .2s;
+    }
+    .hamburger.active span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+    .hamburger.active span:nth-child(2) { opacity: 0; }
+    .hamburger.active span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 
     /* Page body */
     .admin-body { padding:32px; flex:1; }
@@ -343,7 +373,7 @@
   {%- set is_simulacao = request.endpoint in simulacao_endpoints -%}
   {%- set active_app = 'gestao' if is_gestao else ('simulacao' if is_simulacao else 'gestao') -%}
 
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
       <div class="sidebar-logo-badge">SW</div>
       <div class="sidebar-logo-text">
@@ -519,9 +549,15 @@
     </div>
   </aside>
 
+  <!-- ── SIDEBAR OVERLAY ─────────────────────────────────── -->
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
   <!-- ── MAIN ─────────────────────────────────────────────── -->
   <main class="admin-main">
     <div class="admin-topbar">
+      <button class="hamburger" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
       <div class="admin-topbar-title">{% block page_title %}{% endblock %}</div>
       <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
     </div>
@@ -543,5 +579,12 @@
   </main>
 
 </div>
+<script>
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+  document.getElementById('hamburgerBtn').classList.toggle('active');
+}
+</script>
 </body>
 </html>
