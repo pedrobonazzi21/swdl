@@ -49,61 +49,93 @@
     }
 
     .sidebar-logo {
-      padding: 20px 20px 16px;
+      padding: 16px 16px 12px;
       border-bottom: 1px solid rgba(255,255,255,.07);
       display: flex; align-items: center; gap:10px;
     }
     .sidebar-logo-badge {
-      width:34px; height:34px; background:var(--gold); border-radius:5px;
+      width:30px; height:30px; background:var(--gold); border-radius:4px;
       display:flex; align-items:center; justify-content:center;
-      font-family:'Playfair Display',serif; font-weight:900; font-size:13px;
+      font-family:'Playfair Display',serif; font-weight:900; font-size:11px;
       color:var(--navy); flex-shrink:0;
     }
     .sidebar-logo-text {
-      font-family:'Playfair Display',serif; font-size:12px; font-weight:700;
-      color:var(--white); line-height:1.2;
+      font-family:'Playfair Display',serif; font-size:11px; font-weight:700;
+      color:var(--white); line-height:1.15;
     }
-    .sidebar-logo-text span { color:var(--gold); font-size:10px; }
+    .sidebar-logo-text span { color:var(--gold); font-size:9px; }
+
+    /* ── App Switcher ──────────────────────────────────────── */
+    .app-switcher {
+      padding: 10px 10px 6px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .app-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 6px;
+      font-size: 12px; font-weight: 600;
+      color: rgba(255,255,255,.4);
+      background: transparent;
+      transition: all .2s; cursor: pointer; text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .app-btn:hover { background: rgba(255,255,255,.05); color: var(--white); }
+    .app-btn.active {
+      background: rgba(183,148,65,.12);
+      border-color: rgba(183,148,65,.25);
+      color: var(--gold);
+    }
+    .app-btn-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+
+    /* ── Sidebar nav items (collapsible groups) ────────────── */
+    .sidebar-group {
+      overflow: hidden; transition: max-height .3s ease;
+    }
+    .sidebar-group.collapsed { max-height: 0 !important; }
 
     .sidebar-section {
-      padding: 20px 12px 4px;
-      font-family:'DM Mono',monospace; font-size:9px; font-weight:700;
-      letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.2);
+      padding: 14px 14px 3px;
+      font-family:'DM Mono',monospace; font-size:8px; font-weight:700;
+      letter-spacing:.12em; text-transform:uppercase; color:rgba(255,255,255,.15);
     }
 
-    .sidebar-nav { list-style:none; padding:4px 8px; }
-    .sidebar-nav li { margin-bottom:2px; }
+    .sidebar-nav { list-style:none; padding:2px 8px; margin-bottom:4px; }
+    .sidebar-nav li { margin-bottom:1px; }
     .sidebar-nav a {
       display:flex; align-items:center; gap:10px;
-      padding:9px 12px; border-radius:5px;
-      font-size:13px; font-weight:500; color:rgba(255,255,255,.5);
+      padding:7px 10px; border-radius:4px;
+      font-size:12px; font-weight:500; color:rgba(255,255,255,.45);
       transition:background .2s, color .2s;
     }
     .sidebar-nav a:hover { background:rgba(255,255,255,.06); color:var(--white); }
     .sidebar-nav a.active { background:rgba(183,148,65,.15); color:var(--gold); }
-    .sidebar-nav .nav-icon { font-size:15px; width:18px; text-align:center; flex-shrink:0; }
+    .sidebar-nav .nav-icon { font-size:14px; width:18px; text-align:center; flex-shrink:0; }
+
+    .sidebar-divider {
+      height: 1px; background: rgba(255,255,255,.06); margin: 4px 12px;
+    }
 
     .sidebar-footer {
-      margin-top:auto; padding:16px;
+      margin-top:auto; padding:12px;
       border-top:1px solid rgba(255,255,255,.07);
     }
     .sidebar-user {
       display:flex; align-items:center; gap:10px;
-      padding:10px; border-radius:6px;
+      padding:8px; border-radius:6px;
       background:rgba(255,255,255,.04);
     }
     .sidebar-avatar {
-      width:32px; height:32px; border-radius:50%;
+      width:28px; height:28px; border-radius:50%;
       background:var(--gold); display:flex; align-items:center; justify-content:center;
-      font-family:'Playfair Display',serif; font-size:14px; font-weight:700;
+      font-family:'Playfair Display',serif; font-size:12px; font-weight:700;
       color:var(--navy); flex-shrink:0;
     }
-    .sidebar-user-name { font-size:12px; font-weight:600; color:var(--white); line-height:1.2; }
-    .sidebar-user-role { font-size:10px; color:var(--slate); }
+    .sidebar-user-name { font-size:11px; font-weight:600; color:var(--white); line-height:1.2; }
+    .sidebar-user-role { font-size:9px; color:var(--slate); }
     .sidebar-logout {
-      display:block; margin-top:10px; text-align:center;
-      font-size:11px; color:rgba(255,255,255,.25);
-      padding:6px; border-radius:4px;
+      display:block; margin-top:8px; text-align:center;
+      font-size:10px; color:rgba(255,255,255,.25);
+      padding:5px; border-radius:4px;
       transition:color .2s, background .2s;
     }
     .sidebar-logout:hover { color:var(--white); background:rgba(192,57,43,.25); }
@@ -290,6 +322,27 @@
 <div class="admin-wrap">
 
   <!-- ── SIDEBAR ──────────────────────────────────────────── -->
+  {%- set gestao_endpoints = ['admin.dashboard', 'admin.students_list', 'admin.student_assign',
+    'admin.delegate_create', 'admin.delegations_list', 'admin.delegation_assign',
+    'admin.delegation_create_credentials', 'admin.delegation_delete',
+    'admin.inscriptions_list', 'admin.inscription_detail', 'admin.inscription_approve',
+    'admin.inscription_reject', 'admin.news_list', 'admin.news_create', 'admin.news_edit',
+    'admin.news_delete', 'admin.agenda_list', 'admin.agenda_create', 'admin.agenda_edit',
+    'admin.agenda_delete', 'admin.agenda_set_status', 'admin.documentos_list',
+    'admin.documento_enviar', 'admin.documento_download', 'admin.documento_deletar',
+    'admin.themes_list', 'admin.theme_create', 'admin.theme_delete',
+    'admin.dpos_list', 'admin.dpo_download', 'admin.set_phase'] -%}
+  {%- set simulacao_endpoints = ['admin.chamada_panel', 'admin.set_presence',
+    'admin.chamada_control_screen', 'admin.oradores_panel', 'admin.oradores_toggle',
+    'admin.oradores_control_screen', 'admin.cronometro_panel',
+    'admin.crisis_activate', 'admin.crisis_deactivate', 'admin.invocar_sessao',
+    'vote.vote_list', 'vote.vote_create', 'vote.vote_detail', 'vote.vote_toggle',
+    'vote.vote_delete', 'vote.vote_telao', 'vote.vote_results',
+    'vote.vote_toggle_status'] -%}
+  {%- set is_gestao = request.endpoint in gestao_endpoints -%}
+  {%- set is_simulacao = request.endpoint in simulacao_endpoints -%}
+  {%- set active_app = 'gestao' if is_gestao else ('simulacao' if is_simulacao else 'gestao') -%}
+
   <aside class="sidebar">
     <div class="sidebar-logo">
       <div class="sidebar-logo-badge">SW</div>
@@ -298,127 +351,150 @@
       </div>
     </div>
 
-    <div class="sidebar-section">Principal</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.dashboard') }}"
-           class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">
-          <span class="nav-icon">🏠</span> Dashboard
-        </a>
-      </li>
-    </ul>
+    <!-- ── APP SWITCHER ─────────────────────────────────── -->
+    <div class="app-switcher">
+      <a href="{{ url_for('admin.dashboard') }}"
+         class="app-btn {{ 'active' if active_app == 'gestao' }}">
+        <span class="app-btn-icon">📋</span>
+        <div>
+          <div style="font-weight:700;font-size:13px">Gestão</div>
+          <div style="font-size:9px;color:rgba(255,255,255,.3);font-weight:400">Pré e Pós-Evento</div>
+        </div>
+      </a>
+      <a href="{{ url_for('admin.chamada_panel') }}"
+         class="app-btn {{ 'active' if active_app == 'simulacao' }}">
+        <span class="app-btn-icon">🔴</span>
+        <div>
+          <div style="font-weight:700;font-size:13px">Simulação</div>
+          <div style="font-size:9px;color:rgba(255,255,255,.3);font-weight:400">Durante o Evento</div>
+        </div>
+      </a>
+    </div>
 
-    <div class="sidebar-section">Conteúdo</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.news_list') }}"
-           class="{{ 'active' if 'news' in request.endpoint }}">
-          <span class="nav-icon">📰</span> Notícias
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.agenda_list') }}"
-           class="{{ 'active' if 'agenda' in request.endpoint }}">
-          <span class="nav-icon">📅</span> Agenda
-        </a>
-      </li>
-    </ul>
+    <div class="sidebar-divider"></div>
 
-    <div class="sidebar-section">Alunos</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.students_list') }}"
-           class="{{ 'active' if request.endpoint == 'admin.students_list' or request.endpoint == 'admin.student_assign' }}">
-          <span class="nav-icon">🎓</span> Alunos
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.delegate_create') }}"
-           class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
-          <span class="nav-icon">➕</span> Novo Aluno
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.delegations_list') }}"
-           class="{{ 'active' if 'delegation' in request.endpoint }}">
-          <span class="nav-icon">🌍</span> Delegações
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.inscriptions_list') }}"
-           class="{{ 'active' if 'inscription' in request.endpoint }}">
-          <span class="nav-icon">📋</span> Inscrições
-        </a>
-      </li>
-    </ul>
+    <!-- ── APP: GESTÃO ──────────────────────────────────── -->
+    <div class="sidebar-group {{ 'collapsed' if active_app == 'simulacao' }}" id="app-gestao">
+      <div class="sidebar-section">Dashboard</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.dashboard') }}"
+             class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">
+            <span class="nav-icon">🏠</span> Visão Geral
+          </a>
+        </li>
+      </ul>
 
-    <div class="sidebar-section">Debate</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.chamada_panel') }}"
-           class="{{ 'active' if request.endpoint == 'admin.chamada_panel' }}">
-          <span class="nav-icon">📋</span> Chamada
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('vote.vote_list') }}"
-           class="{{ 'active' if 'vote' in request.endpoint }}">
-          <span class="nav-icon">🗳️</span> Votações
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.oradores_panel') }}"
-           class="{{ 'active' if request.endpoint == 'admin.oradores_panel' or request.endpoint == 'admin.oradores_toggle' or request.endpoint == 'admin.oradores_control_screen' }}">
-          <span class="nav-icon">🎤</span> Oradores
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.cronometro_panel') }}"
-           class="{{ 'active' if 'cronometro' in request.endpoint }}">
-          <span class="nav-icon">⏱️</span> Cronômetro
-        </a>
-      </li>
-    </ul>
+      <div class="sidebar-section">Alunos</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.students_list') }}"
+             class="{{ 'active' if request.endpoint in ('admin.students_list', 'admin.student_assign') }}">
+            <span class="nav-icon">🎓</span> Alunos
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.delegate_create') }}"
+             class="{{ 'active' if request.endpoint == 'admin.delegate_create' }}">
+            <span class="nav-icon">➕</span> Novo Aluno
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.delegations_list') }}"
+             class="{{ 'active' if 'delegation' in (request.endpoint or '') }}">
+            <span class="nav-icon">🌍</span> Delegações
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.inscriptions_list') }}"
+             class="{{ 'active' if 'inscription' in (request.endpoint or '') }}">
+            <span class="nav-icon">📋</span> Inscrições
+          </a>
+        </li>
+      </ul>
 
-    <div class="sidebar-section">Conteúdo</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.news_list') }}"
-           class="{{ 'active' if 'news' in request.endpoint }}">
-          <span class="nav-icon">📰</span> Notícias
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.agenda_list') }}"
-           class="{{ 'active' if 'agenda' in request.endpoint }}">
-          <span class="nav-icon">📅</span> Agenda
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.documentos_list') }}"
-           class="{{ 'active' if 'documento' in request.endpoint }}">
-          <span class="nav-icon">📁</span> Documentos
-        </a>
-      </li>
-      <li>
-        <a href="{{ url_for('admin.themes_list') }}"
-           class="{{ 'active' if 'theme' in request.endpoint }}">
-          <span class="nav-icon">🏷️</span> Temas & Debates
-        </a>
-      </li>
-    </ul>
+      <div class="sidebar-section">Conteúdo</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.news_list') }}"
+             class="{{ 'active' if 'news' in (request.endpoint or '') }}">
+            <span class="nav-icon">📰</span> Notícias
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.agenda_list') }}"
+             class="{{ 'active' if 'agenda' in (request.endpoint or '') }}">
+            <span class="nav-icon">📅</span> Agenda
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.documentos_list') }}"
+             class="{{ 'active' if 'documento' in (request.endpoint or '') }}">
+            <span class="nav-icon">📁</span> Documentos
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.themes_list') }}"
+             class="{{ 'active' if 'theme' in (request.endpoint or '') }}">
+            <span class="nav-icon">🏷️</span> Temas & Debates
+          </a>
+        </li>
+      </ul>
 
-    <div class="sidebar-section">Relatórios</div>
-    <ul class="sidebar-nav">
-      <li>
-        <a href="{{ url_for('admin.dpos_list') }}"
-           class="{{ 'active' if request.endpoint == 'admin.dpos_list' or request.endpoint == 'admin.dpo_download' }}">
-          <span class="nav-icon">📄</span> DPOs Recebidos
-        </a>
-      </li>
-    </ul>
+      <div class="sidebar-section">Relatórios</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.dpos_list') }}"
+             class="{{ 'active' if 'dpo' in (request.endpoint or '') }}">
+            <span class="nav-icon">📄</span> DPOs Recebidos
+          </a>
+        </li>
+      </ul>
+    </div>
 
-    <div class="sidebar-section">Sistema</div>
+    <!-- ── APP: SIMULAÇÃO ───────────────────────────────── -->
+    <div class="sidebar-group {{ 'collapsed' if active_app == 'gestao' }}" id="app-simulacao">
+      <div class="sidebar-section">Sessão</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.chamada_panel') }}"
+             class="{{ 'active' if 'chamada' in (request.endpoint or '') }}">
+            <span class="nav-icon">📋</span> Chamada
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('vote.vote_list') }}"
+             class="{{ 'active' if 'vote' in (request.endpoint or '') }}">
+            <span class="nav-icon">🗳️</span> Votações
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.oradores_panel') }}"
+             class="{{ 'active' if 'oradores' in (request.endpoint or '') }}">
+            <span class="nav-icon">🎤</span> Oradores
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.cronometro_panel') }}"
+             class="{{ 'active' if 'cronometro' in (request.endpoint or '') }}">
+            <span class="nav-icon">⏱️</span> Cronômetro
+          </a>
+        </li>
+      </ul>
+
+      <div class="sidebar-section">Controle</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.dashboard') }}#live"
+             class="{{ 'active' if request.endpoint == 'admin.invocar_sessao' }}">
+            <span class="nav-icon">📡</span> Invocar Alunos
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
     <ul class="sidebar-nav">
       <li>
         <a href="/" target="_blank">

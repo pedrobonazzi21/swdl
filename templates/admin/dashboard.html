@@ -3,12 +3,11 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block topbar_actions %}
-  <!-- Crisis controls -->
   <form method="POST" action="{{ url_for('admin.crisis_activate') }}"
         style="display:flex;gap:6px;align-items:center">
     <input name="message" placeholder="Mensagem de crise..."
            style="padding:7px 12px;border:1px solid var(--border);border-radius:3px;
-                  font-size:12px;width:240px;outline:none;">
+                  font-size:12px;width:200px;outline:none;">
     <button class="btn btn-danger btn-sm" type="submit">🚨 Ativar Crise</button>
   </form>
   <form method="POST" action="{{ url_for('admin.crisis_deactivate') }}">
@@ -19,61 +18,149 @@
 {% block content %}
 
 <style>
-  .tab-container {
-    display: flex; gap: 8px; margin-bottom: 24px;
-    border-bottom: 1px solid var(--border); padding-bottom: 1px;
+  .app-launcher {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px;
   }
-  .tab-btn {
-    padding: 10px 24px; background: transparent; border: none;
-    border-bottom: 2px solid transparent; color: var(--muted);
-    font-weight: 600; cursor: pointer; transition: 0.2s;
-    font-family: 'DM Sans', sans-serif;
+  .app-tile {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 32px;
+    text-align: center;
+    cursor: pointer; text-decoration: none;
+    transition: transform .2s, box-shadow .2s;
+    position: relative; overflow: hidden;
   }
-  .tab-btn.active { color: var(--navy); border-bottom-color: var(--gold); }
-  .tab-btn:hover:not(.active) { color: var(--navy); }
-  .tab-content { display: none; }
-  .tab-content.active { display: block; animation: fadeIn 0.3s; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  .app-tile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(16,30,76,.10);
+  }
+  .app-tile:active { transform: translateY(-1px); }
+  .app-tile-icon { font-size: 48px; margin-bottom: 12px; }
+  .app-tile-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px; font-weight: 700; color: var(--navy);
+  }
+  .app-tile-sub {
+    font-size: 12px; color: var(--muted); margin-top: 4px;
+  }
+  .app-tile-stats {
+    display: flex; justify-content: center; gap: 20px; margin-top: 16px;
+  }
+  .app-tile-stat { text-align: center; }
+  .app-tile-stat-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px; font-weight: 700; color: var(--gold);
+    display: block;
+  }
+  .app-tile-stat-label {
+    font-size: 9px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--muted);
+  }
+  .app-tile-badge {
+    display: inline-block;
+    font-family: 'DM Mono', monospace; font-size: 8px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 10px; margin-top: 10px;
+  }
+  .badge-gestao  { background: rgba(16,30,76,.08); color: var(--navy); }
+  .badge-simulacao { background: rgba(192,57,43,.08); color: var(--red); }
+
+  .app-tile-gestao    { border-top: 3px solid var(--navy); }
+  .app-tile-simulacao { border-top: 3px solid var(--red); }
+
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; margin-right: 4px;
+    animation: live-pulse 1.4s infinite;
+  }
+  .live-dot.red  { background: var(--red); }
+  .live-dot.gold { background: var(--gold); }
+
+  @keyframes live-pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .35; }
+  }
+
+  .mini-stats {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+    margin-bottom: 24px;
+  }
+  .mini-stat {
+    background: var(--white); border: 1px solid var(--border);
+    border-radius: 5px; padding: 14px 16px; text-align: center;
+  }
+  .mini-stat-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px; font-weight: 700; color: var(--navy); display: block;
+  }
+  .mini-stat-label {
+    font-size: 8px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .08em; color: var(--muted); margin-top: 2px;
+  }
+
+  /* Live agenda card */
+  .live-now-card {
+    background: rgba(192,57,43,.04);
+    border: 1px solid rgba(192,57,43,.15);
+    border-radius: 6px; padding: 16px 20px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .live-now-card-icon {
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--red); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .live-now-card-title {
+    font-size: 15px; font-weight: 700; color: var(--navy);
+  }
+  .live-now-card-sub {
+    font-size: 12px; color: var(--muted); margin-top: 2px;
+  }
+
+  @media(max-width:800px) {
+    .app-launcher { grid-template-columns: 1fr; }
+    .mini-stats { grid-template-columns: repeat(3, 1fr); }
+  }
 </style>
 
-<!-- STATS GLOBAIS -->
-<div class="stats-grid" style="margin-bottom: 24px;">
-  <div class="stat-tile">
-    <span class="stat-tile-num">{{ stats.news }}</span>
-    <span class="stat-tile-label">📰 Notícias</span>
+<!-- ── MINI STATS ─────────────────────────────────── -->
+<div class="mini-stats">
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.students }}</span>
+    <span class="mini-stat-label">🎓 Alunos</span>
   </div>
-  <div class="stat-tile">
-    <span class="stat-tile-num">{{ stats.inscriptions }}</span>
-    <span class="stat-tile-label">📋 Inscrições Pendentes</span>
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.delegations }}</span>
+    <span class="mini-stat-label">🌍 Delegações</span>
   </div>
-  <div class="stat-tile">
-    <span class="stat-tile-num">{{ stats.students }}</span>
-    <span class="stat-tile-label">🎓 Alunos</span>
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.inscriptions }}</span>
+    <span class="mini-stat-label">📋 Insc. Pendentes</span>
   </div>
-  <div class="stat-tile">
-    <span class="stat-tile-num">{{ stats.delegations }}</span>
-    <span class="stat-tile-label">🌍 Delegações</span>
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.news }}</span>
+    <span class="mini-stat-label">📰 Notícias</span>
   </div>
-  <div class="stat-tile">
-    <span class="stat-tile-num">{{ stats.agenda }}</span>
-    <span class="stat-tile-label">📅 Agenda</span>
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.agenda }}</span>
+    <span class="mini-stat-label">📅 Agenda</span>
+  </div>
+  <div class="mini-stat">
+    <span class="mini-stat-num">{{ stats.certificates }}</span>
+    <span class="mini-stat-label">🎓 Cert. Liberados</span>
   </div>
 </div>
 
-<div class="tab-container">
-  <button class="tab-btn active" onclick="switchTab(event, 'pre')">🕒 Pré-Sessão</button>
-  <button class="tab-btn" onclick="switchTab(event, 'live')">🔴 Sessão Ao Vivo</button>
-  <button class="tab-btn" onclick="switchTab(event, 'pos')">🏁 Pós-Sessão</button>
-</div>
-
-<!-- Controle de Fase Global -->
-<div style="display:flex;gap:8px;align-items:center;margin-bottom:20px;
+<!-- ── FASE DO EVENTO ─────────────────────────────── -->
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:24px;
             background:var(--white);border:1px solid var(--border);
-            border-radius:4px;padding:12px 18px;font-size:13px">
-  <span>📌 Fase do Evento:</span>
-  <strong style="color:var(--navy);font-family:'DM Mono',monospace;font-size:14px">
+            border-radius:5px;padding:10px 16px;font-size:12px">
+  <span>📌 Fase:</span>
+  <strong style="color:var(--navy);font-family:'DM Mono',monospace;font-size:13px">
     {% if event_phase == 'pre' %}🕒 Pré-Simulação
-    {% elif event_phase == 'during' %}🔴 Durante Simulação
+    {% elif event_phase == 'during' %}<span class="live-dot red"></span> Durante Simulação
     {% else %}🏁 Pós-Simulação{% endif %}
   </strong>
   <span style="flex:1"></span>
@@ -88,163 +175,126 @@
   </form>
 </div>
 
-<!-- ============================================== -->
-<!-- ABA: PRÉ-SESSÃO                                -->
-<!-- ============================================== -->
-<div id="tab-pre" class="tab-content active">
-  <div class="grid-2">
-    <!-- Últimos alunos cadastrados -->
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">🎓 Últimos Alunos Cadastrados</span>
-        <a href="{{ url_for('admin.delegate_create') }}" class="btn btn-primary btn-sm">+ Novo</a>
-      </div>
-      <div class="card-body" style="padding:0">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>ID Global</th>
-              <th>Delegação</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for s in recent_students %}
-            <tr>
-              <td style="font-weight:600">{{ s.name }}</td>
-              <td class="text-muted" style="font-family:'DM Mono',monospace;font-size:11px">{{ s.global_id[:12] }}...</td>
-              <td>{{ s.delegation.country if s.delegation else '⏳ Pendente' }}</td>
-              <td><a href="{{ url_for('admin.students_list') }}" class="btn btn-ghost btn-sm">Ver</a></td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Nenhum aluno cadastrado ainda.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
+<!-- ── APP LAUNCHER ────────────────────────────────── -->
+<div class="app-launcher">
 
-    <!-- Inscrições pendentes -->
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">📋 Inscrições Pendentes</span>
-        <a href="{{ url_for('admin.inscriptions_list') }}" class="btn btn-ghost btn-sm">Ver todas</a>
+  <!-- APP: GESTÃO -->
+  <a href="{{ url_for('admin.students_list') }}" class="app-tile app-tile-gestao">
+    <div class="app-tile-icon">📋</div>
+    <div class="app-tile-title">Gestão</div>
+    <div class="app-tile-sub">Pré e Pós-Evento</div>
+    <div class="app-tile-stats">
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">{{ stats.students }}</span>
+        <span class="app-tile-stat-label">Alunos</span>
       </div>
-      <div class="card-body" style="padding:0">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Série</th>
-              <th>Enviado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for ins in pending_inscriptions %}
-            <tr>
-              <td style="font-weight:600">{{ ins.name }}</td>
-              <td class="text-muted">{{ ins.grade }}</td>
-              <td class="text-muted">{{ ins.submitted_at.strftime('%d/%m %H:%M') }}</td>
-              <td><a href="{{ url_for('admin.inscription_detail', id=ins.id) }}" class="btn btn-ghost btn-sm">Ver</a></td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Nenhuma inscrição pendente.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">{{ stats.delegations }}</span>
+        <span class="app-tile-stat-label">Delegações</span>
+      </div>
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">{{ stats.inscriptions }}</span>
+        <span class="app-tile-stat-label">Pendentes</span>
       </div>
     </div>
-  </div>
-</div>
+    <span class="app-tile-badge badge-gestao">
+      Alunos · Delegações · Documentos · DPOs
+    </span>
+  </a>
 
-<!-- ============================================== -->
-<!-- ABA: SESSÃO AO VIVO                            -->
-<!-- ============================================== -->
-<div id="tab-live" class="tab-content">
-  <div class="grid-2">
-    <!-- AGENDA ATUAL -->
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">📅 Status da Agenda Agora</span>
-        <a href="{{ url_for('admin.agenda_list') }}" class="btn btn-ghost btn-sm">Gerenciar</a>
-      </div>
-      <div class="card-body">
-        {% if current_agenda %}
-          <div style="display:flex;align-items:center;gap:16px">
-            <span class="badge badge-now" style="font-size:11px;padding:6px 14px;background:#D4830F;color:#fff">▶ Agora</span>
-            <div>
-              <div style="font-weight:700;font-size:16px;color:var(--navy)">{{ current_agenda.title }}</div>
-              <div class="text-muted" style="margin-top:3px">
-                {{ current_agenda.start_time }}
-                {% if current_agenda.end_time %} – {{ current_agenda.end_time }}{% endif %}
-                {% if current_agenda.location %} · 📍 {{ current_agenda.location }}{% endif %}
-              </div>
-            </div>
-          </div>
-        {% else %}
-          <p class="text-muted">Nenhuma atividade marcada como "Agora" no momento.
-            <a href="{{ url_for('admin.agenda_list') }}" style="color:var(--navy);font-weight:600">Atualizar agenda →</a>
-          </p>
-        {% endif %}
-      </div>
-    </div>
+  <!-- APP: SIMULAÇÃO -->
+  <a href="{{ url_for('admin.chamada_panel') }}" class="app-tile app-tile-simulacao">
+    <div class="app-tile-icon">🔴</div>
+    <div class="app-tile-title">Simulação</div>
+    <div class="app-tile-sub">Durante o Evento</div>
 
-    <!-- INVOCAÇÃO ATIVA -->
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">📡 Invocação Ativa de Sessão</span>
-      </div>
-      <div class="card-body">
-        <p class="text-muted" style="margin-bottom:16px;">
-          Force o redirecionamento imediato de todos os alunos conectados para uma tela específica.
-        </p>
-        <form method="POST" action="{{ url_for('admin.invocar_sessao') }}" style="display:flex;gap:10px;align-items:center;">
-          <select name="target_url" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:3px;outline:none;">
-            <option value="/student/presenca">Chamada (Presença)</option>
-            <option value="/student/votacao">Painel de Votação</option>
-            <option value="/student">Dashboard Inicial</option>
-            <option value="/student/documentos">Documentos</option>
-          </select>
-          <button type="submit" class="btn btn-navy" onclick="return confirm('Isso vai redirecionar a tela de todos os alunos instantaneamente. Continuar?');">
-            Invocar Alunos
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ============================================== -->
-<!-- ABA: PÓS-SESSÃO                                -->
-<!-- ============================================== -->
-<div id="tab-pos" class="tab-content">
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">🏁 Encerramento e Estatísticas</span>
-    </div>
-    <div class="card-body">
-      <p class="text-muted" style="margin-bottom: 16px;">
-        As atividades oficiais foram concluídas. Acompanhe a liberação de certificados e dados estatísticos.
-      </p>
-      <div class="grid-2">
-        <div style="background:rgba(183,148,65,.05);border:1px solid var(--border);padding:20px;border-radius:6px;text-align:center;">
-          <div style="font-size:32px;font-family:'DM Mono',monospace;color:var(--gold);font-weight:700;">{{ stats.certificates }}</div>
-          <div style="font-size:12px;color:var(--navy);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Certificados Liberados</div>
+    {% if current_agenda %}
+    <div class="live-now-card" style="margin:12px 0 16px;text-align:left">
+      <div class="live-now-card-icon"><span class="live-dot red"></span></div>
+      <div style="flex:1;min-width:0">
+        <div class="live-now-card-title">{{ current_agenda.title }}</div>
+        <div class="live-now-card-sub">
+          {{ current_agenda.start_time }}
+          {% if current_agenda.location %} · 📍 {{ current_agenda.location }}{% endif %}
         </div>
       </div>
     </div>
-  </div>
+    {% endif %}
+
+    <div class="app-tile-stats">
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">⚡</span>
+        <span class="app-tile-stat-label">Chamada</span>
+      </div>
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">🗳️</span>
+        <span class="app-tile-stat-label">Votações</span>
+      </div>
+      <div class="app-tile-stat">
+        <span class="app-tile-stat-num">🎤</span>
+        <span class="app-tile-stat-label">Oradores</span>
+      </div>
+    </div>
+    <span class="app-tile-badge badge-simulacao">
+      Chamada · Votações · Oradores · Cronômetro
+    </span>
+  </a>
+
 </div>
 
-<script>
-function switchTab(evt, tabId) {
-  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
-  evt.target.classList.add('active');
-  document.getElementById('tab-' + tabId).classList.add('active');
-}
-</script>
+<!-- ── INFO RODAPÉ ────────────────────────────────── -->
+<div class="grid-2">
+  <!-- Últimos alunos -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🎓 Últimos Alunos</span>
+      <a href="{{ url_for('admin.delegate_create') }}" class="btn btn-primary btn-sm">+ Novo</a>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Nome</th><th>Delegação</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for s in recent_students %}
+          <tr>
+            <td style="font-weight:600">{{ s.name }}</td>
+            <td>{{ s.delegation.country if s.delegation else '⏳' }}</td>
+            <td><a href="{{ url_for('admin.students_list') }}" class="btn btn-ghost btn-sm">Ver</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="text-align:center;color:var(--muted);padding:20px">Nenhum aluno ainda.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Inscrições pendentes -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">📋 Inscrições Pendentes</span>
+      <a href="{{ url_for('admin.inscriptions_list') }}" class="btn btn-ghost btn-sm">Ver todas</a>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="admin-table">
+        <thead>
+          <tr><th>Nome</th><th>Série</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for ins in pending_inscriptions %}
+          <tr>
+            <td style="font-weight:600">{{ ins.name }}</td>
+            <td class="text-muted">{{ ins.grade }}</td>
+            <td><a href="{{ url_for('admin.inscription_detail', id=ins.id) }}" class="btn btn-ghost btn-sm">Ver</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" style="text-align:center;color:var(--muted);padding:20px">Nenhuma pendente.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
 {% endblock %}
