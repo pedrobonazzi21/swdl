@@ -66,6 +66,28 @@
   <button class="tab-btn" onclick="switchTab(event, 'pos')">🏁 Pós-Sessão</button>
 </div>
 
+<!-- Controle de Fase Global -->
+<div style="display:flex;gap:8px;align-items:center;margin-bottom:20px;
+            background:var(--white);border:1px solid var(--border);
+            border-radius:4px;padding:12px 18px;font-size:13px">
+  <span>📌 Fase do Evento:</span>
+  <strong style="color:var(--navy);font-family:'DM Mono',monospace;font-size:14px">
+    {% if event_phase == 'pre' %}🕒 Pré-Simulação
+    {% elif event_phase == 'during' %}🔴 Durante Simulação
+    {% else %}🏁 Pós-Simulação{% endif %}
+  </strong>
+  <span style="flex:1"></span>
+  <form method="POST" action="{{ url_for('admin.set_phase', phase='pre') }}" style="display:inline">
+    <button class="btn btn-sm {{ 'btn-primary' if event_phase == 'pre' else 'btn-ghost' }}" type="submit">Pré</button>
+  </form>
+  <form method="POST" action="{{ url_for('admin.set_phase', phase='during') }}" style="display:inline">
+    <button class="btn btn-sm {{ 'btn-primary' if event_phase == 'during' else 'btn-ghost' }}" type="submit">Durante</button>
+  </form>
+  <form method="POST" action="{{ url_for('admin.set_phase', phase='post') }}" style="display:inline">
+    <button class="btn btn-sm {{ 'btn-primary' if event_phase == 'post' else 'btn-ghost' }}" type="submit">Pós</button>
+  </form>
+</div>
+
 <!-- ============================================== -->
 <!-- ABA: PRÉ-SESSÃO                                -->
 <!-- ============================================== -->
@@ -92,8 +114,8 @@
             <tr>
               <td style="font-weight:600">{{ s.name }}</td>
               <td class="text-muted" style="font-family:'DM Mono',monospace;font-size:11px">{{ s.global_id[:12] }}...</td>
-              <td>{{ s.delegation.country if s.delegation else '—' }}</td>
-              <td><a href="{{ url_for('admin.delegations_list') }}" class="btn btn-ghost btn-sm">Ver</a></td>
+              <td>{{ s.delegation.country if s.delegation else '⏳ Pendente' }}</td>
+              <td><a href="{{ url_for('admin.students_list') }}" class="btn btn-ghost btn-sm">Ver</a></td>
             </tr>
             {% else %}
             <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Nenhum aluno cadastrado ainda.</td></tr>

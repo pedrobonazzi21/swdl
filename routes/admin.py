@@ -5,12 +5,14 @@ from flask import (Blueprint, render_template, redirect, url_for,
                    flash, request, abort, jsonify, send_file)
 from flask_login import login_required, current_user
 from extensions import db, socketio
-from models.news        import News
-from models.agenda      import AgendaItem
-from models.inscription import Inscription
-from models.delegation  import Delegation
-from models.user        import User
-from models.document    import Document
+from models.news         import News
+from models.agenda       import AgendaItem
+from models.inscription  import Inscription
+from models.delegation   import Delegation
+from models.user         import User
+from models.student      import Student
+from models.document     import Document
+from models.event_config import EventConfig
 from datetime import datetime
 import os
 
@@ -29,15 +31,15 @@ def admin_required(f):
 
 
 @admin_bp.context_processor
-def inject_themes():
-    """Injeta a lista de temas/debates em todos os templates do admin."""
+def inject_globals():
     from models.theme import Theme
     try:
         themes = Theme.query.order_by(Theme.name).all()
-        return dict(available_themes=themes)
+        phase  = EventConfig.get_phase()
+        return dict(available_themes=themes, event_phase=phase)
     except Exception:
         db.session.rollback()
-        return dict(available_themes=[])
+        return dict(available_themes=[], event_phase='pre')
 
 
 # ── DASHBOARD HOME ─────────────────────────────────────────────
@@ -45,7 +47,6 @@ def inject_themes():
 @login_required
 @admin_required
 def dashboard():
-    from models.student import Student
     stats = {
         'news':          News.query.count(),
         'inscriptions':  Inscription.query.filter_by(status='pending').count(),
@@ -55,18 +56,20 @@ def dashboard():
         'participations': 0,
         'certificates': Student.query.filter(Student.certificate_released == True).count(),
     }
-    recent_students     = Student.query.order_by(Student.created_at.desc()).limit(5).all()
-    recent_news         = News.query.order_by(News.created_at.desc()).limit(5).all()
+    recent_students      = Student.query.order_by(Student.created_at.desc()).limit(5).all()
+    recent_news          = News.query.order_by(News.created_at.desc()).limit(5).all()
     pending_inscriptions = Inscription.query.filter_by(status='pending').order_by(
                            Inscription.submitted_at.desc()).limit(5).all()
-    current_agenda      = AgendaItem.query.filter_by(status='now').first()
+    current_agenda       = AgendaItem.query.filter_by(status='now').first()
+    event_phase          = EventConfig.get_phase()
 
     return render_template('admin/dashboard.html',
                            stats=stats,
                            recent_news=recent_news,
                            recent_students=recent_students,
                            pending_inscriptions=pending_inscriptions,
-                           current_agenda=current_agenda)
+                           current_agenda=current_agenda,
+                           event_phase=event_phase)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -680,17 +683,17 @@ def seed_test_delegate():
 
 
 # ══════════════════════════════════════════════════════════════
-#  CRIAR DELEGADO MANUALMENTE
+#  CRIAR ALUNO (Step 1: apenas conta)
 # ══════════════════════════════════════════════════════════════
 
-@admin_bp.route('/delegados/novo', methods=['GET', 'POST'])
+@admin_bp.route('/alunos/novo', methods=['GET', 'POST'])
 @login_required
 @admin_required
 def delegate_create():
-    """Admin cria um aluno diretamente (nova versão com ID Global)."""
+    """Step 1: cria apenas a conta do aluno (name + email).
+    A designação de país/tema/dupla é feita depois em /alunos."""
     from models.user        import User
     from models.inscription import Inscription
-    from models.delegation  import Delegation
     from models.student     import Student
     from datetime import datetime
     import re
@@ -698,28 +701,22 @@ def delegate_create():
     error = None
 
     if request.method == 'POST':
-        name       = request.form['name'].strip()
-        email      = request.form['email'].strip()
-        partner    = request.form.get('partner_name', '').strip()
-        country    = request.form.get('country', '').strip()
-        flag       = request.form.get('flag', '').strip()
-        flag_url   = request.form.get('flag_url', '').strip()
-        committee  = request.form.get('committee', '').strip()
+        name  = request.form['name'].strip()
+        email = request.form['email'].strip()
 
         if User.query.filter_by(email=email).first():
             error = f'Já existe um usuário com o e-mail {email}.'
         else:
-            first = re.sub(r'[^a-zA-Z]', '', name.split()[0]).lower()[:4]
+            first    = re.sub(r'[^a-zA-Z]', '', name.split()[0]).lower()[:4]
             password = f'{first}2025'
 
             ins = Inscription(
-                name         = name,
-                email        = email,
-                partner_name = partner,
-                type         = 'delegate',
-                status       = 'approved',
-                reviewed_at  = datetime.utcnow(),
-                reviewed_by  = current_user.id,
+                name        = name,
+                email       = email,
+                type        = 'delegate',
+                status      = 'approved',
+                reviewed_at = datetime.utcnow(),
+                reviewed_by = current_user.id,
             )
             db.session.add(ins)
 
@@ -734,33 +731,104 @@ def delegate_create():
                 email   = email,
             )
             db.session.add(student)
-            db.session.flush()
-
-            if country:
-                deleg = Delegation(
-                    inscription_id = ins.id,
-                    user_id        = user.id,
-                    country        = country,
-                    country_flag   = flag,
-                    flag_url       = flag_url,
-                    committee      = committee,
-                    pair_name      = partner,
-                )
-                db.session.add(deleg)
-                db.session.flush()
-                student.delegation_id = deleg.id
-
             db.session.commit()
 
             flash(
-                f'✅ Aluno criado! '
+                f'✅ Conta de aluno criada! '
                 f'Login: {email} | Senha: {password} | '
                 f'ID Global: {student.global_id[:12]}...',
                 'success'
             )
-            return redirect(url_for('admin.delegate_create'))
+            return redirect(url_for('admin.students_list'))
 
     return render_template('admin/delegate_create.html', error=error)
+
+
+# ══════════════════════════════════════════════════════════════
+#  LISTAR ALUNOS
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/alunos')
+@login_required
+@admin_required
+def students_list():
+    """Lista todos os alunos cadastrados com status da designação."""
+    students = Student.query.order_by(Student.created_at.desc()).all()
+    return render_template('admin/students_list.html', students=students)
+
+
+# ══════════════════════════════════════════════════════════════
+#  DESIGNAR PAÍS/TEMA/DUPLA (Step 2)
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/alunos/<int:id>/designar', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def student_assign(id):
+    """Step 2: atribui país, tema e dupla a um aluno existente."""
+    from models.delegation import Delegation
+    from models.theme import Theme
+
+    student = Student.query.get_or_404(id)
+
+    if request.method == 'POST':
+        country  = request.form.get('country', '').strip()
+        flag     = request.form.get('flag', '').strip()
+        flag_url = request.form.get('flag_url', '').strip()
+        committee = request.form.get('committee', '').strip()
+        pair_name = request.form.get('pair_name', '').strip()
+
+        if not country:
+            flash('O país é obrigatório.', 'error')
+            return render_template('admin/student_assign.html', student=student)
+
+        # Reuse or create delegation
+        deleg = Delegation.query.filter_by(user_id=student.user_id).first()
+        if not deleg:
+            ins = Inscription.query.filter_by(email=student.email, status='approved').first()
+            if not ins:
+                flash('Inscrição não encontrada para este aluno.', 'error')
+                return redirect(url_for('admin.students_list'))
+
+            deleg = Delegation(
+                inscription_id=ins.id,
+                user_id=student.user_id,
+            )
+            db.session.add(deleg)
+            db.session.flush()
+
+        deleg.country      = country
+        deleg.country_flag = flag
+        deleg.flag_url     = flag_url
+        deleg.committee    = committee
+        deleg.pair_name    = pair_name
+        db.session.flush()
+
+        student.delegation_id = deleg.id
+        db.session.commit()
+
+        flash(f'🌍 {country} designado para {student.name}!', 'success')
+        return redirect(url_for('admin.students_list'))
+
+    return render_template('admin/student_assign.html', student=student)
+
+
+# ══════════════════════════════════════════════════════════════
+#  CONTROLE DE FASE DO EVENTO
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/fase/<string:phase>', methods=['POST'])
+@login_required
+@admin_required
+def set_phase(phase):
+    """Altera a fase global do evento (pre / during / post)."""
+    allowed = ('pre', 'during', 'post')
+    if phase not in allowed:
+        flash('Fase inválida.', 'error')
+    else:
+        EventConfig.set_phase(phase)
+        flash(f'Fase do evento alterada para: {phase}.', 'success')
+    return redirect(url_for('admin.dashboard'))
 
 
 # ══════════════════════════════════════════════════════════════

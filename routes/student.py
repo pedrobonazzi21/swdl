@@ -9,6 +9,7 @@ from models.news import News
 from models.agenda import AgendaItem
 from models.document import Document
 from models.vote import VoteSession, Vote
+from models.event_config import EventConfig
 from datetime import datetime
 
 student_bp = Blueprint('student', __name__)
@@ -17,7 +18,8 @@ student_bp = Blueprint('student', __name__)
 @student_bp.context_processor
 def inject_now():
     from datetime import datetime
-    return {'now': datetime.utcnow}
+    event_phase = EventConfig.get_phase()
+    return {'now': datetime.utcnow, 'event_phase': event_phase}
 
 
 def student_required(f):
@@ -60,9 +62,15 @@ def dashboard():
     next_item    = AgendaItem.query.filter_by(status='next')\
                                    .order_by(AgendaItem.order).first()
 
-    documentos = Document.query.order_by(Document.created_at.desc()).all()
+    if delegation and delegation.theme_id:
+        docs = Document.query.filter(
+            db.or_(Document.theme_id == delegation.theme_id, Document.theme_id.is_(None))
+        ).order_by(Document.created_at.desc()).all()
+    else:
+        docs = Document.query.order_by(Document.created_at.desc()).all()
 
-    read_only = check_read_only(student_profile)
+    read_only   = check_read_only(student_profile)
+    event_phase = EventConfig.get_phase()
 
     return render_template('student/dashboard.html',
                            student=student_profile,
@@ -70,8 +78,9 @@ def dashboard():
                            recent_news=recent_news,
                            current_item=current_item,
                            next_item=next_item,
-                           documentos=documentos,
-                           read_only=read_only)
+                           documentos=docs,
+                           read_only=read_only,
+                           event_phase=event_phase)
 
 
 # ── MEU HISTÓRICO ──────────────────────────────────────────────

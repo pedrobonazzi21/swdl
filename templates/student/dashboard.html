@@ -3,15 +3,6 @@
 
 {% block content %}
 
-{% set committee_names = {
-  'cs':     'Conselho de Segurança',
-  'mma':    'Meio Ambiente',
-  'dhr':    'Direitos Humanos',
-  'ecosoc': 'Desenvolvimento Econômico',
-  'disec':  'Desarmamento',
-  'oms':    'Saúde Global',
-} %}
-
 <style>
   .welcome-card {
     background: var(--navy); border-radius: 8px;
@@ -48,21 +39,50 @@
     display:block;
   }
 
+  .phase-section {
+    margin-bottom: 32px;
+  }
+  .phase-header {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+  }
+  .phase-icon { font-size: 20px; }
+  .phase-title {
+    font-family:'Playfair Display',serif;
+    font-size: 18px; font-weight: 700; color: var(--navy);
+  }
+  .phase-tag {
+    font-family:'DM Mono',monospace; font-size: 9px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 2px; color: white;
+    margin-left: auto;
+  }
+  .phase-tag-active { background: var(--green); }
+  .phase-tag-inactive { background: var(--muted); }
+  .phase-tag-future { background: var(--slate); color: var(--navy); }
+
   .quick-grid {
-    display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:28px;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:12px;
   }
   .quick-card {
     background:var(--white); border:1px solid var(--border);
     border-radius:6px; padding:20px; text-align:center;
     transition:transform .15s, box-shadow .15s;
-    cursor:pointer; text-decoration:none;
+    cursor:pointer; text-decoration:none; display:block;
   }
   .quick-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,30,76,.08); }
+  .quick-card.disabled { opacity: .5; cursor: default; pointer-events: none; }
+  .quick-card.disabled:hover { transform: none; box-shadow: none; }
   .quick-icon { font-size:28px; margin-bottom:8px; }
   .quick-label { font-size:11px; font-weight:600; color:var(--navy); }
   .quick-count {
     font-family:'DM Mono',monospace; font-size:13px;
     color:var(--gold); margin-top:3px;
+  }
+  .quick-msg {
+    font-family:'DM Mono',monospace; font-size:9px;
+    color:var(--muted); margin-top:4px;
   }
 
   .agenda-now {
@@ -107,6 +127,19 @@
   .news-time  { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); }
   .news-row-title { font-size:13px; font-weight:600; color:var(--navy); line-height:1.3; }
 
+  .pending-card {
+    background:rgba(212, 131, 15, .07);
+    border:1px solid rgba(212, 131, 15, .2);
+    border-radius:6px; padding: 24px; text-align:center;
+    margin-bottom: 20px;
+  }
+  .pending-card-icon { font-size: 40px; margin-bottom: 12px; }
+  .pending-card-title {
+    font-family:'Playfair Display',serif;
+    font-size: 18px; font-weight: 700; color: var(--navy); margin-bottom: 6px;
+  }
+  .pending-card-text { font-size: 13px; color: var(--muted); }
+
   @keyframes pulse-gold {
     0%,100% { opacity:1; }
     50%      { opacity:.4; }
@@ -124,47 +157,144 @@
 </div>
 {% endif %}
 
+<!-- ── WELCOME ─────────────────────────────────────────── -->
 <div class="welcome-card">
   <div class="welcome-inner">
-    <div class="welcome-label">Portal do Aluno — SWDL {{ now().year if now is defined else '2025' }}</div>
+    <div class="welcome-label">Portal do Aluno — SWDL {{ now().year if now is defined else '2026' }}</div>
     <div class="welcome-name">Olá, <span>{{ current_user.name.split()[0] }}</span>!</div>
     {% if student %}
     <div class="welcome-global-id">ID Global: {{ student.global_id }}</div>
     {% endif %}
+    <div class="welcome-stats">
+      <div class="welcome-stat">
+        <strong>{{ student.participations|length if student else 0 }}</strong> Participações
+      </div>
+      <div class="welcome-stat">
+        <strong>{{ delegation.country if delegation else '—' }}</strong> País
+      </div>
+      <div class="welcome-stat">
+        <strong>{{ delegation.committee.upper() if delegation and delegation.committee else '—' }}</strong> Tema
+      </div>
+    </div>
   </div>
 </div>
 
-<div class="quick-grid">
-  <a href="{{ url_for('student.history') }}" class="quick-card">
-    <div class="quick-icon">📜</div>
-    <div class="quick-label">Meu Histórico</div>
-    {% if student %}
-    <div class="quick-count">{{ student.participations|length }} registro(s)</div>
+{% if not delegation %}
+<!-- ── SEM DESIGNAÇÃO ──────────────────────────────────── -->
+<div class="pending-card">
+  <div class="pending-card-icon">⏳</div>
+  <div class="pending-card-title">Aguardando Designação</div>
+  <div class="pending-card-text">
+    Sua conta está ativa, mas a organização ainda não atribuiu um país, tema e dupla para você.
+    Assim que for designado, as funcionalidades de simulação serão liberadas.
+  </div>
+</div>
+{% endif %}
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  FASE 1: PRÉ-SIMULAÇÃO                                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="phase-section">
+  <div class="phase-header">
+    <span class="phase-icon">📚</span>
+    <span class="phase-title">Preparação — Pré-Evento</span>
+    {% if event_phase == 'pre' %}
+      <span class="phase-tag phase-tag-active">Ativo</span>
+    {% else %}
+      <span class="phase-tag phase-tag-future">Concluído</span>
     {% endif %}
-  </a>
-  <a href="{{ url_for('student.attendance') }}" class="quick-card">
-    <div class="quick-icon">📋</div>
-    <div class="quick-label">Registrar Presença</div>
-    {% if delegation %}
-    <div class="quick-count">{{ delegation.presence_status }}</div>
-    {% endif %}
-  </a>
-  <a href="{{ url_for('student.voting') }}" class="quick-card">
-    <div class="quick-icon">🗳️</div>
-    <div class="quick-label">Votação</div>
-    <div class="quick-count">Aberta</div>
-  </a>
-  <a href="{{ url_for('student.comunicados') }}" class="quick-card">
-    <div class="quick-icon">📰</div>
-    <div class="quick-label">Comunicados</div>
-    <div class="quick-count">{{ recent_news|length }} novo(s)</div>
-  </a>
+  </div>
+
+  <div class="quick-grid">
+    <a href="{{ url_for('student.profile') }}" class="quick-card">
+      <div class="quick-icon">👤</div>
+      <div class="quick-label">Meu Perfil</div>
+      <div class="quick-count">ID Global</div>
+    </a>
+    <a href="{{ url_for('student.documentos') }}" class="quick-card">
+      <div class="quick-icon">📁</div>
+      <div class="quick-label">Documentos</div>
+      <div class="quick-count">{{ documentos|length }} arquivo(s)</div>
+    </a>
+    <a href="{{ url_for('student.history') }}" class="quick-card">
+      <div class="quick-icon">📜</div>
+      <div class="quick-label">Meu Histórico</div>
+      <div class="quick-count">{{ student.participations|length if student else 0 }} registro(s)</div>
+    </a>
+    <a href="{{ url_for('student.comunicados') }}" class="quick-card">
+      <div class="quick-icon">📰</div>
+      <div class="quick-label">Comunicados</div>
+      <div class="quick-count">{{ recent_news|length }} novo(s)</div>
+    </a>
+  </div>
+
+  {% if documentos %}
+  <div class="card" style="margin-top: 16px;">
+    <div class="card-header">
+      <span class="card-title">📁 Documentos de Apoio</span>
+      <a href="{{ url_for('student.documentos') }}" class="btn btn-ghost btn-sm">Ver todos</a>
+    </div>
+    <div class="card-body" style="padding:0">
+      {% for doc in documentos[:4] %}
+      <div class="doc-row">
+        <span style="font-size:20px">📄</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:var(--navy)">{{ doc.title }}</div>
+          {% if doc.description %}
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ doc.description[:80] }}{% if doc.description|length > 80 %}...{% endif %}</div>
+          {% endif %}
+        </div>
+        <a href="{{ url_for('student.documento_download', id=doc.id) }}" class="btn btn-navy btn-sm">📥</a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 
-<div class="grid-2" style="margin-bottom:28px">
-  <div class="card">
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  FASE 2: DURANTE A SIMULAÇÃO                          -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="phase-section">
+  <div class="phase-header">
+    <span class="phase-icon">🔴</span>
+    <span class="phase-title">Simulação — Ao Vivo</span>
+    {% if event_phase == 'during' %}
+      <span class="phase-tag phase-tag-active">Ativo</span>
+    {% else %}
+      <span class="phase-tag phase-tag-inactive">Inativo</span>
+    {% endif %}
+  </div>
+
+  {% if event_phase == 'during' %}
+  <div class="quick-grid">
+    <a href="{{ url_for('student.attendance') }}" class="quick-card">
+      <div class="quick-icon">📋</div>
+      <div class="quick-label">Registrar Presença</div>
+      <div class="quick-count">{{ delegation.presence_status if delegation else '—' }}</div>
+    </a>
+    <a href="{{ url_for('student.voting') }}" class="quick-card">
+      <div class="quick-icon">🗳️</div>
+      <div class="quick-label">Votação</div>
+      <div class="quick-count">Aberta</div>
+    </a>
+    <a href="{{ url_for('student.comunicados') }}" class="quick-card">
+      <div class="quick-icon">📰</div>
+      <div class="quick-label">Comunicados</div>
+      <div class="quick-count">{{ recent_news|length }} novo(s)</div>
+    </a>
+    <a href="{{ url_for('student.documentos') }}" class="quick-card">
+      <div class="quick-icon">📁</div>
+      <div class="quick-label">Documentos</div>
+      <div class="quick-count">{{ documentos|length }} arquivo(s)</div>
+    </a>
+  </div>
+
+  {% if current_item or next_item %}
+  <div class="card" style="margin-top: 16px;">
     <div class="card-header">
-      <span class="card-title">📅 Agenda</span>
+      <span class="card-title">📅 Agenda da Simulação</span>
+      <a href="{{ url_for('student.comunicados') }}" class="btn btn-ghost btn-sm">Ver comunicados</a>
     </div>
     <div class="card-body">
       {% if current_item %}
@@ -193,66 +323,67 @@
           </div>
         </div>
       {% else %}
-        <p class="text-muted" style="padding:8px 0">
-          Nenhuma atividade programada no momento.
-        </p>
+        <p class="text-muted" style="padding:4px 0">Nenhuma atividade programada no momento.</p>
       {% endif %}
     </div>
   </div>
+  {% endif %}
 
-  <div class="card">
-    <div class="card-header">
-      <span class="card-title">📁 Documentos Recentes</span>
-      <a href="{{ url_for('student.documentos') }}" class="btn btn-ghost btn-sm">Ver todos</a>
+  {% else %}
+  <div class="pending-card" style="margin-bottom:0">
+    <div class="pending-card-icon">🔒</div>
+    <div class="pending-card-title">
+      {% if event_phase == 'pre' %}Simulação ainda não iniciada
+      {% else %}Simulação encerrada{% endif %}
     </div>
-    <div class="card-body" style="padding:0">
-      {% for doc in documentos[:3] %}
-      <div class="doc-row">
-        <span style="font-size:20px">📄</span>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:600;color:var(--navy)">{{ doc.title }}</div>
-          {% if doc.description %}
-          <div style="font-size:11px;color:var(--muted);margin-top:2px">{{ doc.description[:60] }}{% if doc.description|length > 60 %}...{% endif %}</div>
-          {% endif %}
-        </div>
-        <a href="{{ url_for('student.documento_download', id=doc.id) }}" class="btn btn-navy btn-sm">📥</a>
-      </div>
+    <div class="pending-card-text">
+      {% if event_phase == 'pre' %}
+        As funcionalidades de presença e votação estarão disponíveis quando a simulação começar.
       {% else %}
-      <div class="empty-state">
-        <div class="empty-state-icon">📂</div>
-        <div class="empty-state-title">Nenhum documento</div>
-        <div style="font-size:13px;color:var(--muted)">Documentos serão exibidos aqui quando disponíveis.</div>
-      </div>
-      {% endfor %}
+        A simulação foi encerrada. Consulte a seção de Pós-Evento para certificados e histórico.
+      {% endif %}
     </div>
   </div>
+  {% endif %}
 </div>
 
-<div class="card">
-  <div class="card-header">
-    <span class="card-title">📰 Últimos Comunicados</span>
-    <a href="{{ url_for('student.comunicados') }}" class="btn btn-ghost btn-sm">Ver todos</a>
-  </div>
-  <div class="card-body" style="padding:0">
-    {% set cat_icons = {'crise':'⚡','oficial':'📋','imprensa':'📰','votacao':'🗳️'} %}
-    {% for n in recent_news %}
-    <div class="news-row">
-      <span class="news-row-icon">{{ cat_icons.get(n.category, '📋') }}</span>
-      <div style="flex:1">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
-          <span class="news-tag-badge {{ n.category }}">{{ n.category }}</span>
-          <span class="news-time">{{ n.time_ago() }}</span>
-        </div>
-        <div class="news-row-title">{{ n.title }}</div>
-      </div>
-    </div>
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  FASE 3: PÓS-SIMULAÇÃO                                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="phase-section">
+  <div class="phase-header">
+    <span class="phase-icon">🏁</span>
+    <span class="phase-title">Pós-Evento</span>
+    {% if event_phase == 'post' or read_only %}
+      <span class="phase-tag phase-tag-active">Ativo</span>
+    {% elif event_phase == 'pre' %}
+      <span class="phase-tag phase-tag-future">Futuro</span>
     {% else %}
-    <div class="empty-state">
-      <div class="empty-state-icon">📭</div>
-      <div class="empty-state-title">Nenhum comunicado</div>
-      <div style="font-size:13px;color:var(--muted)">Comunicados oficiais aparecerão aqui.</div>
-    </div>
-    {% endfor %}
+      <span class="phase-tag phase-tag-inactive">Em Breve</span>
+    {% endif %}
+  </div>
+
+  <div class="quick-grid">
+    <a href="{{ url_for('student.certificados') }}" class="quick-card {{ 'disabled' if not student or not student.certificate_released }}">
+      <div class="quick-icon">🎓</div>
+      <div class="quick-label">Certificados</div>
+      <div class="quick-count">{{ 'Liberado' if student and student.certificate_released else 'Pendente' }}</div>
+    </a>
+    <a href="{{ url_for('student.history') }}" class="quick-card">
+      <div class="quick-icon">📜</div>
+      <div class="quick-label">Histórico</div>
+      <div class="quick-count">{{ student.participations|length if student else 0 }} edição(ões)</div>
+    </a>
+    <a href="{{ url_for('student.profile') }}" class="quick-card">
+      <div class="quick-icon">👤</div>
+      <div class="quick-label">Meu Perfil</div>
+      <div class="quick-count">ID Global</div>
+    </a>
+    <a href="{{ url_for('student.comunicados') }}" class="quick-card">
+      <div class="quick-icon">📰</div>
+      <div class="quick-label">Comunicados</div>
+      <div class="quick-count">Arquivo</div>
+    </a>
   </div>
 </div>
 

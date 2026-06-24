@@ -45,6 +45,7 @@ def create_app():
         from models.document import Document
         from models.student import Student
         from models.participation import ParticipationHistory
+        from models.event_config import EventConfig
 
         db.create_all()
         _run_migrations(app)
@@ -92,6 +93,7 @@ def _run_migrations(app):
 
 def _seed_admin(app):
     from models.user import User
+    from models.event_config import EventConfig
     with app.app_context():
         if not User.query.filter_by(email='admin@swdl.com').first():
             admin = User(
@@ -103,6 +105,12 @@ def _seed_admin(app):
             db.session.add(admin)
             db.session.commit()
             print('[SWDL] Admin padrão criado → admin@swdl.com / swdl2025')
+
+        # Garante que o EventConfig existe
+        if not EventConfig.query.first():
+            db.session.add(EventConfig(phase='pre'))
+            db.session.commit()
+            print('[SWDL] EventConfig criado (fase: pre).')
 
 
 if __name__ == '__main__':

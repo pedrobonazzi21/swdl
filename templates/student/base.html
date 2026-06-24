@@ -199,16 +199,25 @@
 </head>
 <body>
 
-  {% set nav_items = [
-    ('student.dashboard', '🏠', 'Dashboard'),
-    ('student.history', '📜', 'Meu Histórico'),
-    ('student.attendance', '📋', 'Presença'),
-    ('student.voting', '🗳️', 'Votação'),
-    ('student.documentos', '📁', 'Documentos'),
-    ('student.comunicados', '📰', 'Comunicados'),
+  {% set all_nav = [
+    ('student.dashboard',    '🏠', 'Dashboard'),
+    ('student.history',      '📜', 'Histórico'),
+    ('student.attendance',   '📋', 'Presença'),
+    ('student.voting',       '🗳️', 'Votação'),
+    ('student.documentos',   '📁', 'Documentos'),
+    ('student.comunicados',  '📰', 'Comunicados'),
     ('student.certificados', '🎓', 'Certificados'),
-    ('student.profile', '👤', 'Perfil'),
+    ('student.profile',      '👤', 'Perfil'),
   ] %}
+
+  {% set phase_nav = {
+    'pre':    ['student.dashboard', 'student.profile', 'student.documentos', 'student.comunicados', 'student.history'],
+    'during': ['student.dashboard', 'student.attendance', 'student.voting', 'student.documentos', 'student.comunicados', 'student.history', 'student.profile'],
+    'post':   ['student.dashboard', 'student.certificados', 'student.history', 'student.profile', 'student.comunicados', 'student.documentos'],
+  } %}
+
+  {% set visible_endpoints = phase_nav.get(event_phase, phase_nav['pre']) %}
+  {% set nav_items = all_nav | selectattr('0', 'in', visible_endpoints) | list %}
 
   <header class="st-topbar">
     <div class="st-topbar-left">
