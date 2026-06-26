@@ -61,12 +61,15 @@ def _run_migrations(app):
         inspector = sa.inspect(db.engine)
         conn = db.engine.connect()
 
+        import re as _re
+        is_pg = db.engine.dialect.name == 'postgresql'
+
         migs = [
             ('delegations', 'theme_id', 'INTEGER REFERENCES themes(id)'),
             ('news', 'slug', 'VARCHAR(100)'),
             ('news', 'excerpt', 'VARCHAR(300)'),
             ('news', 'cover_image', 'VARCHAR(300)'),
-            ('news', 'updated_at', 'DATETIME'),
+            ('news', 'updated_at', 'TIMESTAMP' if is_pg else 'DATETIME'),
             ('news', 'is_crisis', 'BOOLEAN'),
             ('news', 'committee', 'VARCHAR(30)'),
             ('students', 'read_only', 'BOOLEAN DEFAULT 0'),
@@ -74,19 +77,23 @@ def _run_migrations(app):
             ('students', 'certificate_hash', 'VARCHAR(128)'),
             ('students', 'certificate_url', 'VARCHAR(500)'),
             ('students', 'certificate_released', 'BOOLEAN DEFAULT 0'),
-            ('documents', 'category', 'VARCHAR(50) DEFAULT "guias"'),
+            ('students', 'convened', 'BOOLEAN DEFAULT 0'),
+            ('documents', 'category', "VARCHAR(50) DEFAULT 'guias'"),
         ]
 
         for table, col, col_type in migs:
             try:
                 cols = [c['name'] for c in inspector.get_columns(table)]
                 if col not in cols:
-                    stmt = f'ALTER TABLE {table} ADD COLUMN {col} {col_type}'
+                    if is_pg:
+                        stmt = f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {col_type}'
+                    else:
+                        stmt = f'ALTER TABLE {table} ADD COLUMN {col} {col_type}'
                     conn.execute(sa.text(stmt))
                     conn.commit()
                     print(f'[MIGRATION] Coluna {table}.{col} criada.')
             except Exception:
-                pass  # tabela pode nao existir
+                conn.rollback()
 
         conn.close()
 
