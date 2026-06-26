@@ -390,7 +390,7 @@
     'admin.crisis_activate', 'admin.crisis_deactivate', 'admin.invocar_sessao',
     'vote.vote_list', 'vote.vote_create', 'vote.vote_detail', 'vote.vote_toggle',
     'vote.vote_delete', 'vote.vote_telao', 'vote.vote_results',
-    'vote.vote_toggle_status'] -%}
+    'vote.vote_toggle_status', 'admin.invocar_page'] -%}
   {%- set is_gestao = request.endpoint in gestao_endpoints -%}
   {%- set is_simulacao = request.endpoint in simulacao_endpoints -%}
   {%- set active_app = 'gestao' if is_gestao else ('simulacao' if is_simulacao else 'gestao') -%}
@@ -537,8 +537,8 @@
       <div class="sidebar-section">Controle</div>
       <ul class="sidebar-nav">
         <li>
-          <a href="{{ url_for('admin.dashboard') }}#live"
-             class="{{ 'active' if request.endpoint == 'admin.invocar_sessao' }}">
+          <a href="{{ url_for('admin.invocar_page') }}"
+             class="{{ 'active' if request.endpoint in ('admin.invocar_page', 'admin.invocar_sessao') }}">
             <span class="nav-icon">📡</span> Invocar Alunos
           </a>
         </li>
@@ -640,8 +640,8 @@
          class="mini-app-tile {{ 'active' if 'cronometro' in (request.endpoint or '') }}">
         <span class="mat-icon">⏱️</span> Cronômetro
       </a>
-      <a href="{{ url_for('admin.dashboard') }}#live"
-         class="mini-app-tile {{ 'active' if request.endpoint == 'admin.invocar_sessao' }}">
+      <a href="{{ url_for('admin.invocar_page') }}"
+         class="mini-app-tile {{ 'active' if request.endpoint in ('admin.invocar_page', 'admin.invocar_sessao') }}">
         <span class="mat-icon">📡</span> Invocar
       </a>
       {% endif %}
