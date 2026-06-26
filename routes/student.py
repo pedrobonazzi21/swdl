@@ -19,7 +19,12 @@ student_bp = Blueprint('student', __name__)
 def inject_now():
     from datetime import datetime
     event_phase = EventConfig.get_phase()
-    return {'now': datetime.utcnow, 'event_phase': event_phase}
+    is_convened = False
+    try:
+        is_convened = current_user.student_profile.convened
+    except Exception:
+        pass
+    return {'now': datetime.utcnow, 'event_phase': event_phase, 'is_convened': is_convened}
 
 
 def student_required(f):

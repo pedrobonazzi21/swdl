@@ -758,6 +758,59 @@ def students_list():
 
 
 # ══════════════════════════════════════════════════════════════
+#  CONVOCAR ALUNOS PARA SIMULAÇÃO
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/convocar')
+@login_required
+@admin_required
+def convocar_page():
+    """Lista alunos prontos para serem convocados à simulação."""
+    from models.theme import Theme
+    students = Student.query.order_by(Student.created_at.desc()).all()
+    themes = Theme.query.all()
+    return render_template('admin/convocar.html', students=students, themes=themes)
+
+
+@admin_bp.route('/convocar/<int:id>/toggle', methods=['POST'])
+@login_required
+@admin_required
+def convocar_toggle(id):
+    """Alterna o status de convocação de um aluno."""
+    student = Student.query.get_or_404(id)
+    student.convened = not student.convened
+    db.session.commit()
+    status = 'convocado' if student.convened else 'desconvocado'
+    flash(f'{student.name} {status} com sucesso!', 'success')
+    return redirect(url_for('admin.convocar_page'))
+
+
+@admin_bp.route('/convocar/<int:id>/tema', methods=['POST'])
+@login_required
+@admin_required
+def convocar_set_theme(id):
+    """Define o tema/debate ao qual o aluno será convocado."""
+    from models.delegation import Delegation
+    from models.theme import Theme
+    student = Student.query.get_or_404(id)
+    theme_id = request.form.get('theme_id', type=int)
+    theme = Theme.query.get(theme_id) if theme_id else None
+
+    if student.delegation:
+        student.delegation.theme_id = theme.id if theme else None
+    else:
+        delegation = Delegation(committee=theme.name if theme else None, theme_id=theme.id if theme else None)
+        db.session.add(delegation)
+        db.session.flush()
+        student.delegation_id = delegation.id
+
+    student.convened = True
+    db.session.commit()
+    flash(f'{student.name} convocado para {theme.name if theme else "nenhum tema"}!', 'success')
+    return redirect(url_for('admin.convocar_page'))
+
+
+# ══════════════════════════════════════════════════════════════
 #  DESIGNAR PAÍS/TEMA/DUPLA (Step 2)
 # ══════════════════════════════════════════════════════════════
 

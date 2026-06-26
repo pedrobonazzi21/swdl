@@ -23,6 +23,8 @@ class Student(db.Model):
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    convened    = db.Column(db.Boolean, default=False)
+
     user       = db.relationship('User', backref=db.backref('student_profile', uselist=False))
     delegation = db.relationship('Delegation', backref=db.backref('students', lazy=True))
 
