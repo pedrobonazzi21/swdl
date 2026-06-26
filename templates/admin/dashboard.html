@@ -119,9 +119,51 @@
     font-size: 12px; color: var(--muted); margin-top: 2px;
   }
 
+  .invocar-card {
+    background: linear-gradient(135deg,var(--navy-dark),var(--navy));
+    border-radius: 8px; padding: 28px 32px; margin-bottom: 28px;
+    display: flex; align-items: center; gap: 24px;
+  }
+  .invocar-card-icon {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,255,255,.08); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  .invocar-card-body { flex: 1; }
+  .invocar-card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px; font-weight: 700; color: var(--white);
+  }
+  .invocar-card-sub {
+    font-size: 12px; color: rgba(255,255,255,.5); margin-top: 2px;
+  }
+  .invocar-form {
+    display: flex; gap: 8px; margin-top: 12px;
+  }
+  .invocar-form input {
+    flex: 1; padding: 10px 14px; border: none; border-radius: 4px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px;
+    background: rgba(255,255,255,.12); color: var(--white);
+    outline: none; transition: background .2s;
+  }
+  .invocar-form input::placeholder { color: rgba(255,255,255,.35); }
+  .invocar-form input:focus { background: rgba(255,255,255,.18); }
+  .invocar-form button {
+    padding: 10px 22px; border: none; border-radius: 4px;
+    font-family: 'DM Sans', sans-serif; font-weight: 700;
+    font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+    background: var(--gold); color: var(--navy); cursor: pointer;
+    transition: background .2s;
+    white-space: nowrap;
+  }
+  .invocar-form button:hover { background: var(--gold-l); }
+
   @media(max-width:800px) {
     .app-launcher { grid-template-columns: 1fr; }
     .mini-stats { grid-template-columns: repeat(3, 1fr); }
+    .invocar-card { flex-direction: column; text-align: center; }
+    .invocar-form { flex-direction: column; }
   }
 </style>
 
@@ -240,6 +282,21 @@
     </span>
   </a>
 
+</div>
+
+<!-- ── INVOCAR ALUNOS ─────────────────────────────── -->
+<div class="invocar-card" id="live">
+  <div class="invocar-card-icon">📡</div>
+  <div class="invocar-card-body">
+    <div class="invocar-card-title">Invocar Alunos</div>
+    <div class="invocar-card-sub">
+      Envie todos os alunos conectados para uma URL específica (sala de simulação, votação, etc.)
+    </div>
+    <form class="invocar-form" method="POST" action="{{ url_for('admin.invocar_sessao') }}">
+      <input type="text" name="target_url" placeholder="https://meet.google.com/xxx-yyyy-zzz" required>
+      <button type="submit">🚀 Invocar</button>
+    </form>
+  </div>
 </div>
 
 <!-- ── INFO RODAPÉ ────────────────────────────────── -->

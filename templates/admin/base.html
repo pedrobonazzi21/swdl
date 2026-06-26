@@ -47,10 +47,10 @@
       position: fixed; top:0; left:0; bottom:0;
       z-index: 100; overflow-y:auto;
       transform: translateX(0);
-      transition: width .25s cubic-bezier(.4,0,.2,1);
+      transition: transform .25s cubic-bezier(.4,0,.2,1);
       box-shadow: 4px 0 24px rgba(0,0,0,.2);
     }
-    .sidebar.collapsed { width: 64px; }
+    .sidebar.collapsed { transform: translateX(-100%); }
 
     /* Sidebar overlay (sidebar is always visible) */
     .sidebar-overlay { display: none; }
@@ -64,8 +64,9 @@
       width:30px; height:30px; background:var(--gold); border-radius:4px;
       display:flex; align-items:center; justify-content:center;
       font-family:'Playfair Display',serif; font-weight:900; font-size:11px;
-      color:var(--navy); flex-shrink:0;
+      color:var(--navy); flex-shrink:0; cursor:pointer;
     }
+    .sidebar-logo-badge:hover { background:var(--gold-l); }
     .sidebar-logo-text {
       font-family:'Playfair Display',serif; font-size:11px; font-weight:700;
       color:var(--white); line-height:1.15;
@@ -345,22 +346,28 @@
     .text-muted { color:var(--muted); font-size:12px; }
 
     /* ── SIDEBAR COLLAPSED ──────────────────────────────────── */
-    .sidebar.collapsed ~ .admin-main { margin-left: 64px; }
+    .sidebar.collapsed ~ .admin-main { margin-left: 0; }
 
-    .sidebar.collapsed .sidebar-logo-text { display: none; }
-    .sidebar.collapsed .sidebar-logo { justify-content: center; }
-    .sidebar.collapsed .app-btn { justify-content: center; padding: 10px 0; }
-    .sidebar.collapsed .app-btn div { display: none; }
-    .sidebar.collapsed .sidebar-section {
-      font-size: 0; padding: 14px 0 3px; text-align: center;
+    /* ── MINI-APP BAR ───────────────────────────────────────── */
+    .mini-app-bar {
+      padding: 10px 32px 0;
+      display: flex; gap: 6px; flex-wrap: wrap;
     }
-    .sidebar.collapsed .sidebar-nav { padding: 2px 4px; }
-    .sidebar.collapsed .sidebar-nav a { justify-content: center; padding: 7px 0; }
-    .sidebar.collapsed .sidebar-nav a span:not(.nav-icon) { display: none; }
-    .sidebar.collapsed .sidebar-nav .nav-icon { margin: 0; }
-    .sidebar.collapsed .sidebar-user { justify-content: center; padding: 8px 0; }
-    .sidebar.collapsed .sidebar-user > div:not(.sidebar-avatar) { display: none; }
-    .sidebar.collapsed .sidebar-divider { margin: 4px 8px; }
+    .mini-app-tile {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 4px;
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      background: var(--white); border: 1px solid var(--border);
+      transition: all .15s; text-decoration: none; cursor: pointer;
+    }
+    .mini-app-tile:hover {
+      color: var(--navy); border-color: var(--navy);
+      transform: translateY(-1px);
+    }
+    .mini-app-tile.active {
+      background: var(--navy); color: var(--white); border-color: var(--navy);
+    }
+    .mini-app-tile .mat-icon { font-size: 14px; }
   </style>
 </head>
 <body>
@@ -390,7 +397,7 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
-      <div class="sidebar-logo-badge">SW</div>
+      <div class="sidebar-logo-badge" id="sidebarLogo" onclick="document.getElementById('sidebar').scrollTo({top:0,behavior:'smooth'})">SW</div>
       <div class="sidebar-logo-text">
         SWDL Admin<br><span>Painel de Controle</span>
       </div>
@@ -575,6 +582,69 @@
       </button>
       <div class="admin-topbar-title">{% block page_title %}{% endblock %}</div>
       <div class="topbar-actions">{% block topbar_actions %}{% endblock %}</div>
+    </div>
+
+    <!-- ── MINI-APP BAR ──────────────────────────────────── -->
+    <div class="mini-app-bar" id="miniAppBar">
+      {% if active_app == 'gestao' %}
+      <a href="{{ url_for('admin.dashboard') }}"
+         class="mini-app-tile {{ 'active' if request.endpoint == 'admin.dashboard' }}">
+        <span class="mat-icon">🏠</span> Visão Geral
+      </a>
+      <a href="{{ url_for('admin.students_list') }}"
+         class="mini-app-tile {{ 'active' if request.endpoint in ('admin.students_list', 'admin.student_assign') }}">
+        <span class="mat-icon">🎓</span> Alunos
+      </a>
+      <a href="{{ url_for('admin.delegations_list') }}"
+         class="mini-app-tile {{ 'active' if 'delegation' in (request.endpoint or '') }}">
+        <span class="mat-icon">🌍</span> Delegações
+      </a>
+      <a href="{{ url_for('admin.inscriptions_list') }}"
+         class="mini-app-tile {{ 'active' if 'inscription' in (request.endpoint or '') }}">
+        <span class="mat-icon">📋</span> Inscrições
+      </a>
+      <a href="{{ url_for('admin.news_list') }}"
+         class="mini-app-tile {{ 'active' if 'news' in (request.endpoint or '') }}">
+        <span class="mat-icon">📰</span> Notícias
+      </a>
+      <a href="{{ url_for('admin.agenda_list') }}"
+         class="mini-app-tile {{ 'active' if 'agenda' in (request.endpoint or '') }}">
+        <span class="mat-icon">📅</span> Agenda
+      </a>
+      <a href="{{ url_for('admin.documentos_list') }}"
+         class="mini-app-tile {{ 'active' if 'documento' in (request.endpoint or '') }}">
+        <span class="mat-icon">📁</span> Documentos
+      </a>
+      <a href="{{ url_for('admin.themes_list') }}"
+         class="mini-app-tile {{ 'active' if 'theme' in (request.endpoint or '') }}">
+        <span class="mat-icon">🏷️</span> Temas
+      </a>
+      <a href="{{ url_for('admin.dpos_list') }}"
+         class="mini-app-tile {{ 'active' if 'dpo' in (request.endpoint or '') }}">
+        <span class="mat-icon">📄</span> DPOs
+      </a>
+      {% elif active_app == 'simulacao' %}
+      <a href="{{ url_for('admin.chamada_panel') }}"
+         class="mini-app-tile {{ 'active' if 'chamada' in (request.endpoint or '') }}">
+        <span class="mat-icon">📋</span> Chamada
+      </a>
+      <a href="{{ url_for('vote.vote_list') }}"
+         class="mini-app-tile {{ 'active' if 'vote' in (request.endpoint or '') }}">
+        <span class="mat-icon">🗳️</span> Votações
+      </a>
+      <a href="{{ url_for('admin.oradores_panel') }}"
+         class="mini-app-tile {{ 'active' if 'oradores' in (request.endpoint or '') }}">
+        <span class="mat-icon">🎤</span> Oradores
+      </a>
+      <a href="{{ url_for('admin.cronometro_panel') }}"
+         class="mini-app-tile {{ 'active' if 'cronometro' in (request.endpoint or '') }}">
+        <span class="mat-icon">⏱️</span> Cronômetro
+      </a>
+      <a href="{{ url_for('admin.dashboard') }}#live"
+         class="mini-app-tile {{ 'active' if request.endpoint == 'admin.invocar_sessao' }}">
+        <span class="mat-icon">📡</span> Invocar
+      </a>
+      {% endif %}
     </div>
 
     <div class="admin-body">
