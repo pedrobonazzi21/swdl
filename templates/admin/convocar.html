@@ -49,8 +49,8 @@
   .conv-theme-select:focus { border-color: var(--gold); }
 </style>
 
-{% set convened_count = students | selectattr('convened', 'equalto', true) | list | length %}
-{% set total = students | length %}
+{% set convened_count = students | selectattr('convened', 'equalto', true) | list | length if students else 0 %}
+{% set total = students | length if students else 0 %}
 
 <div class="conv-stats">
   <div class="conv-stat">

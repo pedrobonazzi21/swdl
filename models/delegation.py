@@ -30,6 +30,7 @@ class Delegation(db.Model):
     orador = db.Column(db.Boolean, default=False)
 
     theme_id        = db.Column(db.Integer, db.ForeignKey('themes.id'), nullable=True)
+    theme           = db.relationship('Theme', backref=db.backref('delegations', lazy=True))
 
     # Preferências do delegado
     flag_animation  = db.Column(db.Boolean, default=True)  # animação ativada?
