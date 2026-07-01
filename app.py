@@ -2,6 +2,10 @@
 #  SWDL — app.py
 # =============================================================
 
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 from flask import Flask
 from extensions import db, login_manager, socketio
 from config import Config
@@ -18,6 +22,15 @@ def create_app():
     login_manager.login_message = 'Faça login para acessar esta área.'
     CORS(app, resources={r"/api/*": {"origins": "*"}})
     socketio.init_app(app)
+
+    # Handler global para capturar erros 500
+    import traceback
+    @app.errorhandler(500)
+    def internal_error(e):
+        logger.error(f'500 error: {e}')
+        logger.error(traceback.format_exc())
+        db.session.rollback()
+        return 'Internal Server Error', 500
 
     # Registra blueprints
     from routes.auth     import auth_bp
@@ -79,6 +92,9 @@ def _run_migrations(app):
             ('students', 'certificate_released', 'BOOLEAN DEFAULT 0'),
             ('students', 'convened', 'BOOLEAN DEFAULT 0'),
             ('documents', 'category', "VARCHAR(50) DEFAULT 'guias'"),
+            ('delegations', 'flag_url', 'VARCHAR(300)'),
+            ('delegations', 'presence_status', "VARCHAR(20) DEFAULT 'ausente'"),
+            ('delegations', 'flag_animation', 'BOOLEAN DEFAULT 1'),
         ]
 
         for table, col, col_type in migs:

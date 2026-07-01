@@ -31,7 +31,7 @@ def api_news():
         'category':  n.category,
         'committee': n.committee,
         'is_crisis': n.is_crisis,
-        'image_url': n.image_url,
+        'image_url': n.cover_image,
         'time_ago':  n.time_ago(),
         'created_at': n.created_at.isoformat(),
     } for n in news])
