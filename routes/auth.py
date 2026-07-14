@@ -31,7 +31,11 @@ def login():
         if user and user.check_password(password) and user.is_active:
             login_user(user, remember=remember)
             next_page = request.args.get('next')
-            return redirect(next_page or url_for('admin.dashboard'))
+            if next_page:
+                return redirect(next_page)
+            if user.is_director():
+                return redirect(url_for('admin.director_dashboard'))
+            return redirect(url_for('admin.dashboard'))
         else:
             error = 'E-mail ou senha incorretos.'
 

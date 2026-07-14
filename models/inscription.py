@@ -12,6 +12,7 @@ class Inscription(db.Model):
     name          = db.Column(db.String(120), nullable=False)
     email         = db.Column(db.String(120), nullable=False)
     phone         = db.Column(db.String(30))
+    school        = db.Column(db.String(120))          # escola/NRE
     grade         = db.Column(db.String(30))           # "1° Ano EM"
     partner_name  = db.Column(db.String(120))
     motivation    = db.Column(db.Text)

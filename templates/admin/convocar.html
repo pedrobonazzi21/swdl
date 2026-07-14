@@ -67,6 +67,25 @@
   </div>
 </div>
 
+<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+  <form method="POST" action="{{ url_for('admin.convocar_all') }}" style="display:inline"
+        onsubmit="return confirm('Convocar todos os alunos pendentes?')">
+    <button class="btn btn-primary btn-sm">📢 Convocar Todos</button>
+  </form>
+  <form method="POST" action="{{ url_for('admin.convocar_uncall_all') }}" style="display:inline"
+        onsubmit="return confirm('Desconvocar todos os alunos?')">
+    <button class="btn btn-ghost btn-sm">🔕 Desconvocar Todos</button>
+  </form>
+  {% for t in themes %}
+  <form method="POST" action="{{ url_for('admin.convocar_by_theme', theme_id=t.id) }}" style="display:inline"
+        onsubmit="return confirm('Convocar todos os alunos de {{ t.name }}?')">
+    <button class="btn btn-sm" style="background:var(--offwhite2);border:1px solid var(--border)">
+      📢 {{ t.name }}
+    </button>
+  </form>
+  {% endfor %}
+</div>
+
 <div class="card">
   <div class="card-body" style="padding:0">
     <table class="admin-table">

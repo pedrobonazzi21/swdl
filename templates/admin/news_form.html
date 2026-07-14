@@ -109,11 +109,13 @@
         <div class="card-body">
           <div class="form-group">
             <label>Categoria</label>
-            <select name="category">
-              <option value="oficial"  {{ 'selected' if (news and news.category=='oficial')  }}>📋 Oficial</option>
-              <option value="imprensa" {{ 'selected' if (news and news.category=='imprensa') }}>📰 Imprensa</option>
-              <option value="crise"    {{ 'selected' if (news and news.category=='crise')    }}>⚡ Crise</option>
-              <option value="votacao"  {{ 'selected' if (news and news.category=='votacao')  }}>🗳️ Votação</option>
+            <select name="category_id">
+              <option value="">Sem categoria</option>
+              {% for c in categories %}
+              <option value="{{ c.id }}" {{ 'selected' if news and news.category_id == c.id }}>
+                {{ c.icon }} {{ c.name }}
+              </option>
+              {% endfor %}
             </select>
           </div>
           <div class="form-group">
@@ -126,11 +128,10 @@
             </select>
           </div>
           <div class="form-group" style="margin-bottom:0">
-            <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-              <input type="checkbox" name="is_crisis" value="1"
-                     {{ 'checked' if (news and news.is_crisis) }}>
-              <span>⚡ Ativar banner de crise</span>
-            </label>
+            <label>Tags <span style="font-weight:400;color:var(--muted)">(separadas por vírgula)</span></label>
+            <input type="text" name="tags"
+                   value="{{ news.tags if news else '' }}"
+                   placeholder="diplomacia, cs, resolucao">
           </div>
         </div>
       </div>

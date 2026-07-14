@@ -2,7 +2,7 @@
 #  SWDL — routes/admin.py
 # =============================================================
 from flask import (Blueprint, render_template, redirect, url_for,
-                   flash, request, abort, jsonify, send_file)
+                   flash, request, abort, jsonify, send_file, current_app)
 from flask_login import login_required, current_user
 from extensions import db, socketio
 from models.news         import News
@@ -13,18 +13,33 @@ from models.user         import User
 from models.student      import Student
 from models.document     import Document
 from models.event_config import EventConfig
+from models.audit_log   import AuditLog
+from models.category    import Category
+from models.theme      import Theme
+from models.urgent_alert import UrgentAlert
 from datetime import datetime
-import os
+import os, uuid as _uuid, hmac, hashlib
 
 admin_bp = Blueprint('admin', __name__)
 
 
 def admin_required(f):
-    """Decorator: só admins e diretores."""
+    """Decorator: só admin (não diretores)."""
     from functools import wraps
     @wraps(f)
     def decorated(*args, **kwargs):
         if not current_user.is_authenticated or not current_user.is_admin():
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated
+
+
+def moderator_required(f):
+    """Decorator: admin ou diretor (mesa)."""
+    from functools import wraps
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_moderator():
             abort(403)
         return f(*args, **kwargs)
     return decorated
@@ -36,7 +51,7 @@ def inject_globals():
     try:
         themes = Theme.query.order_by(Theme.name).all()
         phase  = EventConfig.get_phase()
-        return dict(available_themes=themes, event_phase=phase)
+        return dict(available_themes=themes, event_phase=phase, is_admin=current_user.is_admin() if current_user.is_authenticated else False)
     except Exception:
         db.session.rollback()
         return dict(available_themes=[], event_phase='pre')
@@ -45,16 +60,33 @@ def inject_globals():
 # ── DASHBOARD HOME ─────────────────────────────────────────────
 @admin_bp.route('/')
 @login_required
-@admin_required
 def dashboard():
+    # Redireciona diretores para o dashboard deles
+    if current_user.is_director():
+        return redirect(url_for('admin.director_dashboard'))
+    if not current_user.is_admin():
+        abort(403)
+
+    from models.vote import VoteSession
+    from models.theme import Theme
+
     stats = {
-        'news':          News.query.count(),
-        'inscriptions':  Inscription.query.filter_by(status='pending').count(),
-        'students':      Student.query.count(),
-        'delegations':   Delegation.query.count(),
-        'agenda':        AgendaItem.query.count(),
+        'news':           News.query.count(),
+        'inscriptions':   Inscription.query.filter_by(status='pending').count(),
+        'students':       Student.query.count(),
+        'delegations':    Delegation.query.count(),
+        'agenda':         AgendaItem.query.count(),
         'participations': 0,
-        'certificates': Student.query.filter(Student.certificate_released == True).count(),
+        'certificates':   Student.query.filter(Student.certificate_released == True).count(),
+        'themes':         Theme.query.count(),
+        'open_votes':     VoteSession.query.filter_by(status='open').count(),
+        'presentes':      Delegation.query.filter(Delegation.presence_status.in_(['presente', 'votante'])).count(),
+        'ausentes':       Delegation.query.filter_by(presence_status='ausente').count(),
+        'oradores':       Delegation.query.filter(Delegation.orador == True).count(),
+        'dpos':           Delegation.query.filter(Delegation.dpo_uploaded == True).count(),
+        'students_no_deleg': Student.query.filter(Student.delegation_id.is_(None)).count(),
+        'convened':       Student.query.filter(Student.convened == True).count(),
+        'read_only':      Student.query.filter(Student.read_only == True).count(),
     }
     recent_students      = Student.query.order_by(Student.created_at.desc()).limit(5).all()
     recent_news          = News.query.order_by(News.created_at.desc()).limit(5).all()
@@ -62,6 +94,9 @@ def dashboard():
                            Inscription.submitted_at.desc()).limit(5).all()
     current_agenda       = AgendaItem.query.filter_by(status='now').first()
     event_phase          = EventConfig.get_phase()
+    days_agenda          = AgendaItem.query.with_entities(AgendaItem.day).distinct().order_by(AgendaItem.day).all()
+
+    inscricoes_abertas = EventConfig.get_inscricoes_abertas()
 
     return render_template('admin/dashboard.html',
                            stats=stats,
@@ -69,8 +104,9 @@ def dashboard():
                            recent_students=recent_students,
                            pending_inscriptions=pending_inscriptions,
                            current_agenda=current_agenda,
-                           event_phase=event_phase)
-
+                           event_phase=event_phase,
+                           days_agenda=[d[0] for d in days_agenda],
+                           inscricoes_abertas=inscricoes_abertas)
 
 # ══════════════════════════════════════════════════════════════
 #  TEMAS / DEBATES (Substitui os antigos Comitês)
@@ -80,7 +116,6 @@ def dashboard():
 @login_required
 @admin_required
 def themes_list():
-    from models.theme import Theme
     themes = Theme.query.order_by(Theme.name).all()
     return render_template('admin/themes_list.html', themes=themes)
 
@@ -89,20 +124,39 @@ def themes_list():
 @login_required
 @admin_required
 def theme_create():
-    from models.theme import Theme
     name = request.form.get('name', '').strip()
+    image = request.form.get('image', '').strip()
     if not name:
         flash('O nome do tema não pode estar vazio.', 'error')
         return redirect(url_for('admin.themes_list'))
-        
     if Theme.query.filter_by(name=name).first():
         flash('Já existe um tema com este nome.', 'error')
         return redirect(url_for('admin.themes_list'))
-        
-    theme = Theme(name=name)
+    theme = Theme(name=name, image=image)
     db.session.add(theme)
     db.session.commit()
     flash(f'Tema "{name}" criado com sucesso!', 'success')
+    return redirect(url_for('admin.themes_list'))
+
+
+@admin_bp.route('/temas/<int:id>/editar', methods=['POST'])
+@login_required
+@admin_required
+def theme_edit(id):
+    theme = Theme.query.get_or_404(id)
+    name = request.form.get('name', '').strip()
+    image = request.form.get('image', '').strip()
+    if not name:
+        flash('O nome é obrigatório.', 'error')
+        return redirect(url_for('admin.themes_list'))
+    existing = Theme.query.filter(Theme.name == name, Theme.id != id).first()
+    if existing:
+        flash('Já existe outro tema com este nome.', 'error')
+        return redirect(url_for('admin.themes_list'))
+    theme.name = name
+    theme.image = image
+    db.session.commit()
+    flash(f'Tema "{name}" atualizado!', 'success')
     return redirect(url_for('admin.themes_list'))
 
 
@@ -110,12 +164,131 @@ def theme_create():
 @login_required
 @admin_required
 def theme_delete(id):
-    from models.theme import Theme
     theme = Theme.query.get_or_404(id)
     db.session.delete(theme)
     db.session.commit()
     flash('Tema deletado.', 'info')
     return redirect(url_for('admin.themes_list'))
+
+
+# ══════════════════════════════════════════════════════════════
+#  CATEGORIAS DE NOTÍCIAS
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/categorias')
+@login_required
+@admin_required
+def categories_list():
+    cats = Category.query.order_by(Category.sort_order, Category.name).all()
+    return render_template('admin/categories_list.html', categories=cats)
+
+
+@admin_bp.route('/categorias/nova', methods=['POST'])
+@login_required
+@admin_required
+def category_create():
+    name = request.form.get('name', '').strip()
+    slug = request.form.get('slug', '').strip()
+    icon = request.form.get('icon', '').strip()
+    if not name:
+        flash('O nome da categoria é obrigatório.', 'error')
+        return redirect(url_for('admin.categories_list'))
+    if not slug:
+        slug = name.lower().replace(' ', '-')
+    if Category.query.filter_by(slug=slug).first():
+        flash('Já existe uma categoria com este slug.', 'error')
+        return redirect(url_for('admin.categories_list'))
+    cat = Category(name=name, slug=slug, icon=icon)
+    db.session.add(cat)
+    db.session.commit()
+    flash(f'Categoria "{name}" criada!', 'success')
+    return redirect(url_for('admin.categories_list'))
+
+
+@admin_bp.route('/categorias/<int:id>/editar', methods=['POST'])
+@login_required
+@admin_required
+def category_edit(id):
+    cat = Category.query.get_or_404(id)
+    name = request.form.get('name', '').strip()
+    slug = request.form.get('slug', '').strip()
+    icon = request.form.get('icon', '').strip()
+    if not name:
+        flash('O nome é obrigatório.', 'error')
+        return redirect(url_for('admin.categories_list'))
+    if not slug:
+        slug = name.lower().replace(' ', '-')
+    existing = Category.query.filter(Category.slug == slug, Category.id != id).first()
+    if existing:
+        flash('Outra categoria já usa este slug.', 'error')
+        return redirect(url_for('admin.categories_list'))
+    cat.name = name
+    cat.slug = slug
+    cat.icon = icon
+    db.session.commit()
+    flash(f'Categoria "{name}" atualizada!', 'success')
+    return redirect(url_for('admin.categories_list'))
+
+
+@admin_bp.route('/categorias/<int:id>/deletar', methods=['POST'])
+@login_required
+@admin_required
+def category_delete(id):
+    cat = Category.query.get_or_404(id)
+    News.query.filter_by(category_id=id).update({News.category_id: None})
+    db.session.delete(cat)
+    db.session.commit()
+    flash(f'Categoria "{cat.name}" deletada.', 'info')
+    return redirect(url_for('admin.categories_list'))
+
+
+# ══════════════════════════════════════════════════════════════
+#  ALERTAS URGENTES (TICKER)
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/alertas')
+@login_required
+@admin_required
+def alerts_list():
+    alerts = UrgentAlert.query.order_by(UrgentAlert.created_at.desc()).all()
+    return render_template('admin/alerts_list.html', alerts=alerts)
+
+
+@admin_bp.route('/alertas/criar', methods=['POST'])
+@login_required
+@admin_required
+def alert_create():
+    message = request.form.get('message', '').strip()
+    if not message:
+        flash('A mensagem é obrigatória.', 'error')
+        return redirect(url_for('admin.alerts_list'))
+    alert = UrgentAlert(message=message, active=True, created_by=current_user.id)
+    db.session.add(alert)
+    db.session.commit()
+    flash('🚨 Alerta urgente ativado!', 'success')
+    return redirect(url_for('admin.alerts_list'))
+
+
+@admin_bp.route('/alertas/<int:id>/toggle', methods=['POST'])
+@login_required
+@admin_required
+def alert_toggle(id):
+    alert = UrgentAlert.query.get_or_404(id)
+    alert.active = not alert.active
+    db.session.commit()
+    flash(f'Alerta {"ativado" if alert.active else "desativado"}.', 'info')
+    return redirect(url_for('admin.alerts_list'))
+
+
+@admin_bp.route('/alertas/<int:id>/deletar', methods=['POST'])
+@login_required
+@admin_required
+def alert_delete(id):
+    alert = UrgentAlert.query.get_or_404(id)
+    db.session.delete(alert)
+    db.session.commit()
+    flash('Alerta removido.', 'info')
+    return redirect(url_for('admin.alerts_list'))
 
 
 # ══════════════════════════════════════════════════════════════
@@ -135,11 +308,13 @@ def news_list():
 @admin_required
 def news_create():
     if request.method == 'POST':
+        cat_id = request.form.get('category_id', type=int)
         news = News(
             title      = request.form['title'],
             body       = request.form['body'],
-            category   = request.form.get('category', 'oficial'),
+            category_id = cat_id if cat_id else None,
             committee  = request.form.get('committee', 'geral'),
+            tags       = request.form.get('tags', ''),
             is_crisis  = bool(request.form.get('is_crisis')),
             published  = bool(request.form.get('published')),
             author_id  = current_user.id,
@@ -148,7 +323,8 @@ def news_create():
         db.session.commit()
         flash('Notícia publicada com sucesso!', 'success')
         return redirect(url_for('admin.news_list'))
-    return render_template('admin/news_form.html', news=None)
+    cats = Category.query.order_by(Category.sort_order, Category.name).all()
+    return render_template('admin/news_form.html', news=None, categories=cats)
 
 
 @admin_bp.route('/noticias/<int:id>/editar', methods=['GET', 'POST'])
@@ -157,16 +333,19 @@ def news_create():
 def news_edit(id):
     news = News.query.get_or_404(id)
     if request.method == 'POST':
-        news.title     = request.form['title']
-        news.body      = request.form['body']
-        news.category  = request.form.get('category', 'oficial')
-        news.committee = request.form.get('committee', 'geral')
-        news.is_crisis = bool(request.form.get('is_crisis'))
-        news.published = bool(request.form.get('published'))
+        cat_id = request.form.get('category_id', type=int)
+        news.title      = request.form['title']
+        news.body       = request.form['body']
+        news.category_id = cat_id if cat_id else None
+        news.committee  = request.form.get('committee', 'geral')
+        news.tags       = request.form.get('tags', '')
+        news.is_crisis  = bool(request.form.get('is_crisis'))
+        news.published  = bool(request.form.get('published'))
         db.session.commit()
         flash('Notícia atualizada.', 'success')
         return redirect(url_for('admin.news_list'))
-    return render_template('admin/news_form.html', news=news)
+    cats = Category.query.order_by(Category.sort_order, Category.name).all()
+    return render_template('admin/news_form.html', news=news, categories=cats)
 
 
 @admin_bp.route('/noticias/<int:id>/deletar', methods=['POST'])
@@ -303,13 +482,81 @@ def inscription_approve(id):
     ins.reviewed_at = datetime.utcnow()
     ins.reviewed_by = current_user.id
 
-    # Cria delegação vazia (país será designado depois)
-    if not ins.delegation:
-        deleg = Delegation(inscription_id=ins.id)
-        db.session.add(deleg)
+    # Cria conta de usuário + perfil de aluno automaticamente
+    from models.user import User
+    from models.student import Student
+    from models.system_config import SystemConfig
+    from services.email_service import send_approval_email
+    from services.whatsapp_service import send_approval_whatsapp
+    import re
 
-    db.session.commit()
-    flash(f'Inscrição de {ins.name} aprovada!', 'success')
+    existing_user = User.query.filter_by(email=ins.email).first()
+    if not existing_user:
+        first    = re.sub(r'[^a-zA-Z]', '', ins.name.split()[0]).lower()[:4]
+        password = f'{first}2025'
+
+        user = User(name=ins.name, email=ins.email, role='student')
+        user.set_password(password)
+        db.session.add(user)
+        db.session.flush()
+
+        student = Student(
+            user_id = user.id,
+            name    = ins.name,
+            email   = ins.email,
+        )
+        db.session.add(student)
+        db.session.flush()
+
+        # Cria delegação vazia vinculada ao aluno
+        if not ins.delegation:
+            deleg = Delegation(
+                inscription_id=ins.id,
+                user_id=user.id,
+            )
+            db.session.add(deleg)
+        else:
+            ins.delegation.user_id = user.id
+
+        db.session.commit()
+
+        # ── Envio automático de notificações ─────────────────
+        notificacoes = []
+        auto_email    = SystemConfig.get('auto_email', '1') == '1'
+        auto_whatsapp = SystemConfig.get('auto_whatsapp', '0') == '1'
+
+        if auto_email:
+            ok, msg = send_approval_email(
+                SystemConfig.get,
+                to_email=ins.email,
+                student_name=ins.name,
+                login_email=ins.email,
+                password=password,
+            )
+            notificacoes.append(f'E-mail: {"✅" if ok else "❌"} {msg}')
+
+        if auto_whatsapp and ins.phone:
+            ok, msg = send_approval_whatsapp(
+                SystemConfig.get,
+                to_phone=ins.phone,
+                student_name=ins.name,
+                login_email=ins.email,
+                password=password,
+            )
+            notificacoes.append(f'WhatsApp: {"✅" if ok else "❌"} {msg}')
+
+        msg_notificacoes = ' | '.join(notificacoes) if notificacoes else 'Notificações desabilitadas'
+
+        flash(
+            f'✅ Inscrição de {ins.name} aprovada! '
+            f'Conta criada — Login: {ins.email} | Senha: {password}'
+            f'<br><small style="color:var(--muted)">{msg_notificacoes}</small>',
+            'success'
+        )
+    else:
+        flash(f'✅ Inscrição de {ins.name} aprovada! (Usuário já existia)', 'success')
+        db.session.commit()
+
     return redirect(url_for('admin.inscriptions_list'))
 
 
@@ -343,16 +590,19 @@ def delegations_list():
 @login_required
 @admin_required
 def delegation_assign(id):
+    from models.theme import Theme
     deleg = Delegation.query.get_or_404(id)
     if request.method == 'POST':
         deleg.country      = request.form['country']
         deleg.country_flag = request.form.get('flag', '')
         deleg.committee    = request.form['committee']
         deleg.pair_name    = request.form.get('pair_name', '')
+        deleg.flag_animation = bool(request.form.get('flag_animation'))
         db.session.commit()
         flash(f'País {deleg.country} designado com sucesso!', 'success')
         return redirect(url_for('admin.delegations_list'))
-    return render_template('admin/delegation_assign.html', deleg=deleg)
+    available_themes = Theme.query.all()
+    return render_template('admin/delegation_assign.html', deleg=deleg, available_themes=available_themes)
 
 
 @admin_bp.route('/delegacoes/<int:id>/deletar', methods=['POST'])
@@ -414,7 +664,7 @@ def crisis_deactivate():
 
 @admin_bp.route('/cronometro')
 @login_required
-@admin_required
+@moderator_required
 def cronometro_panel():
     """Painel de controle do cronômetro de oratória."""
     return render_template('admin/cronometro.html')
@@ -446,7 +696,7 @@ def on_admin_timer_reset(data):
 
 @admin_bp.route('/oradores')
 @login_required
-@admin_required
+@moderator_required
 def oradores_panel():
     """Painel para admin selecionar oradores."""
     committee_filter = request.args.get('committee', 'all')
@@ -470,7 +720,7 @@ def oradores_panel():
 
 @admin_bp.route('/oradores/toggle', methods=['POST'])
 @login_required
-@admin_required
+@moderator_required
 def oradores_toggle():
     """AJAX — adiciona/remove delegacao da lista de oradores."""
     data = request.get_json(silent=True) or {}
@@ -511,7 +761,7 @@ def oradores_toggle():
 
 @admin_bp.route('/oradores/telao', methods=['POST'])
 @login_required
-@admin_required
+@moderator_required
 def oradores_control_screen():
     """Controla exibição da lista de oradores no telão."""
     data = request.get_json(silent=True) or {}
@@ -548,7 +798,7 @@ def oradores_control_screen():
 
 @admin_bp.route('/dpos')
 @login_required
-@admin_required
+@moderator_required
 def dpos_list():
     """Lista todos os DPOs enviados pelos delegados."""
     from models.delegation import Delegation
@@ -559,7 +809,7 @@ def dpos_list():
 
 @admin_bp.route('/dpos/<int:id>/download')
 @login_required
-@admin_required
+@moderator_required
 def dpo_download(id):
     """Faz o download do arquivo DPO."""
     from flask import send_file
@@ -713,6 +963,7 @@ def delegate_create():
             ins = Inscription(
                 name        = name,
                 email       = email,
+                phone       = request.form.get('phone', ''),
                 type        = 'delegate',
                 status      = 'approved',
                 reviewed_at = datetime.utcnow(),
@@ -733,10 +984,26 @@ def delegate_create():
             db.session.add(student)
             db.session.commit()
 
+            # ── Notificações automáticas ─────────────────
+            from models.system_config import SystemConfig
+            from services.email_service import send_approval_email
+            from services.whatsapp_service import send_approval_whatsapp
+
+            notificacoes = []
+            if SystemConfig.get('auto_email', '1') == '1':
+                ok, msg = send_approval_email(SystemConfig.get, email, name, email, password)
+                notificacoes.append(f'E-mail: {"✅" if ok else "❌"} {msg}')
+
+            if SystemConfig.get('auto_whatsapp', '0') == '1' and ins.phone:
+                ok, msg = send_approval_whatsapp(SystemConfig.get, ins.phone, name, email, password)
+                notificacoes.append(f'WhatsApp: {"✅" if ok else "❌"} {msg}')
+
+            msg_notif = ' | '.join(notificacoes) if notificacoes else ''
             flash(
                 f'✅ Conta de aluno criada! '
                 f'Login: {email} | Senha: {password} | '
-                f'ID Global: {student.global_id[:12]}...',
+                f'ID Global: {student.global_id[:12]}...'
+                + (f'<br><small style="color:var(--muted)">{msg_notif}</small>' if msg_notif else ''),
                 'success'
             )
             return redirect(url_for('admin.students_list'))
@@ -792,6 +1059,7 @@ def convocar_set_theme(id):
     """Define o tema/debate ao qual o aluno será convocado."""
     from models.delegation import Delegation
     from models.theme import Theme
+    from models.participation import ParticipationHistory
     student = Student.query.get_or_404(id)
     theme_id = request.form.get('theme_id', type=int)
     theme = Theme.query.get(theme_id) if theme_id else None
@@ -805,8 +1073,82 @@ def convocar_set_theme(id):
         student.delegation_id = delegation.id
 
     student.convened = True
+
+    # Cria registro de participação para este ano
+    _ensure_participation_history(student)
+
     db.session.commit()
     flash(f'{student.name} convocado para {theme.name if theme else "nenhum tema"}!', 'success')
+    return redirect(url_for('admin.convocar_page'))
+
+
+def _ensure_participation_history(student):
+    """Cria ParticipationHistory para o ano atual se ainda não existir."""
+    from models.participation import ParticipationHistory
+    year = datetime.utcnow().year
+    existing = ParticipationHistory.query.filter_by(
+        student_id=student.id, year=year
+    ).first()
+    if not existing and student.delegation:
+        deleg = student.delegation
+        entry = ParticipationHistory(
+            student_id=student.id,
+            year=year,
+            committee=deleg.committee,
+            committee_name=deleg.theme.name if deleg.theme else (deleg.committee or ''),
+            country=deleg.country or '',
+            country_flag=deleg.country_flag or '',
+            role='delegate',
+            delegation_name=f"{deleg.country or ''} @ {deleg.committee or ''}",
+        )
+        db.session.add(entry)
+
+
+# ── Convocar em lote ──────────────────────────────────────────
+
+@admin_bp.route('/convocar/todos', methods=['POST'])
+@login_required
+@admin_required
+def convocar_all():
+    """Convoca todos os alunos pendentes."""
+    students = Student.query.filter_by(convened=False).all()
+    for s in students:
+        s.convened = True
+        _ensure_participation_history(s)
+    db.session.commit()
+    flash(f'📢 {len(students)} alunos convocados!', 'success')
+    return redirect(url_for('admin.convocar_page'))
+
+
+@admin_bp.route('/convocar/desconvocar-todos', methods=['POST'])
+@login_required
+@admin_required
+def convocar_uncall_all():
+    """Remove convocação de todos os alunos."""
+    Student.query.update({Student.convened: False})
+    db.session.commit()
+    flash('🔕 Todos os alunos foram desconvocados.', 'info')
+    return redirect(url_for('admin.convocar_page'))
+
+
+@admin_bp.route('/convocar/por-tema/<int:theme_id>', methods=['POST'])
+@login_required
+@admin_required
+def convocar_by_theme(theme_id):
+    """Convoca todos os alunos de um tema específico que ainda não foram convocados."""
+    from models.theme import Theme
+    from models.delegation import Delegation
+    theme = Theme.query.get_or_404(theme_id)
+    delegation_ids = db.session.query(Delegation.id).filter(Delegation.theme_id == theme_id)
+    students = Student.query.filter(
+        Student.convened == False,
+        Student.delegation_id.in_(delegation_ids)
+    ).all()
+    for s in students:
+        s.convened = True
+        _ensure_participation_history(s)
+    db.session.commit()
+    flash(f'📢 {len(students)} alunos de "{theme.name}" convocados!', 'success')
     return redirect(url_for('admin.convocar_page'))
 
 
@@ -855,6 +1197,7 @@ def student_assign(id):
         deleg.flag_url     = flag_url
         deleg.committee    = committee
         deleg.pair_name    = pair_name
+        deleg.flag_animation = bool(request.form.get('flag_animation'))
         db.session.flush()
 
         student.delegation_id = deleg.id
@@ -866,6 +1209,44 @@ def student_assign(id):
     return render_template('admin/student_assign.html', student=student)
 
 
+# ── Travamento manual ─────────────────────────────────────────
+
+@admin_bp.route('/alunos/travar', methods=['POST'])
+@login_required
+@admin_required
+def students_lock_all():
+    """Trava todos os alunos (read_only = True)."""
+    count = Student.query.update({Student.read_only: True})
+    db.session.commit()
+    flash(f'🔒 {count} alunos travados. Eles não poderão mais registrar presença ou votar.', 'success')
+    return redirect(url_for('admin.dashboard'))
+
+
+@admin_bp.route('/alunos/destravar', methods=['POST'])
+@login_required
+@admin_required
+def students_unlock_all():
+    """Destrava todos os alunos (read_only = False)."""
+    count = Student.query.update({Student.read_only: False})
+    db.session.commit()
+    flash(f'🔓 {count} alunos destravados.', 'success')
+    return redirect(url_for('admin.dashboard'))
+
+
+# ── Controle de Inscrições ─────────────────────────────────────
+
+@admin_bp.route('/config/inscricoes/toggle', methods=['POST'])
+@login_required
+@admin_required
+def inscricoes_toggle():
+    """Abre/fecha inscrições de delegados."""
+    current = EventConfig.get_inscricoes_abertas()
+    EventConfig.set_inscricoes_abertas(not current)
+    status = 'abertas' if not current else 'fechadas'
+    flash(f'📋 Inscrições de delegados {status}!', 'success')
+    return redirect(url_for('admin.dashboard'))
+
+
 # ══════════════════════════════════════════════════════════════
 #  CONTROLE DE FASE DO EVENTO
 # ══════════════════════════════════════════════════════════════
@@ -874,13 +1255,23 @@ def student_assign(id):
 @login_required
 @admin_required
 def set_phase(phase):
-    """Altera a fase global do evento (pre / during / post)."""
+    """Altera a fase global do evento (pre / during / post).
+    Gatilhos:
+      - ao mudar para 'post': compila certificados + trava alunos (read_only)
+      - ao mudar para 'pre' ou 'during': destrava alunos"""
     allowed = ('pre', 'during', 'post')
     if phase not in allowed:
         flash('Fase inválida.', 'error')
     else:
         EventConfig.set_phase(phase)
-        flash(f'Fase do evento alterada para: {phase}.', 'success')
+        if phase == 'post':
+            locked = Student.query.update({Student.read_only: True})
+            _compile_certificates()
+            flash(f'🏁 Evento encerrado. {locked} alunos travados. Certificados compilados.', 'success')
+        else:
+            unlocked = Student.query.update({Student.read_only: False})
+            db.session.commit()
+            flash(f'Fase alterada para {phase}. {unlocked} alunos destravados.', 'success')
     return redirect(url_for('admin.dashboard'))
 
 
@@ -890,7 +1281,7 @@ def set_phase(phase):
 
 @admin_bp.route('/chamada')
 @login_required
-@admin_required
+@moderator_required
 def chamada_panel():
     """Painel de chamada — admin marca presença de cada delegação."""
     committee_filter = request.args.get('committee', 'all')
@@ -915,7 +1306,7 @@ def chamada_panel():
 
 @admin_bp.route('/delegacoes/<int:id>/presenca/<string:status>', methods=['POST'])
 @login_required
-@admin_required
+@moderator_required
 def set_presence(id, status):
     """AJAX — atualiza presença e emite via WebSocket para o telão."""
     allowed = ('ausente', 'presente', 'votante')
@@ -941,7 +1332,7 @@ def set_presence(id, status):
 
 @admin_bp.route('/chamada/telao', methods=['POST'])
 @login_required
-@admin_required
+@moderator_required
 def chamada_control_screen():
     """Controla exibição da chamada no telão público."""
     data   = request.get_json(silent=True) or {}
@@ -1068,7 +1459,7 @@ def documento_deletar(id):
 
 @admin_bp.route('/invocar', methods=['POST'])
 @login_required
-@admin_required
+@moderator_required
 def invocar_sessao():
     """Redireciona os alunos ativos para a URL fornecida."""
     target_url = request.form.get('target_url', '').strip()
@@ -1085,7 +1476,309 @@ def invocar_sessao():
 
 @admin_bp.route('/invocar')
 @login_required
-@admin_required
+@moderator_required
 def invocar_page():
     """Página dedicada para invocar alunos."""
     return render_template('admin/invocar.html')
+
+
+# ══════════════════════════════════════════════════════════════
+#  CERTIFICADOS — Gestão e Compilação Automática
+# ══════════════════════════════════════════════════════════════
+
+def _compile_certificates():
+    """Algoritmo de Compilação por Assiduidade.
+    Gera certificate_hash e certificate_url para alunos elegíveis
+    (que registraram presença como 'presente' ou 'votante')."""
+    from models.student import Student
+    from models.delegation import Delegation
+    students = Student.query.all()
+    generated = 0
+    for student in students:
+        deleg = Delegation.query.get(student.delegation_id) if student.delegation_id else None
+        if deleg and deleg.presence_status in ('presente', 'votante'):
+            if not student.certificate_hash:
+                student.certificate_hash = str(_uuid.uuid4())
+            if not student.certificate_url:
+                student.certificate_url = url_for('certificate_view', hash=student.certificate_hash, _external=True) if student.certificate_hash else ''
+            generated += 1
+    db.session.commit()
+    return generated
+
+
+def _sign_certificate(student):
+    """Gera uma assinatura HMAC-SHA256 para o certificado."""
+    if not student.certificate_hash:
+        return None
+    secret = current_app.config.get('SECRET_KEY', 'swdl-secret')
+    student.digital_signature = student.compute_signature(secret)
+    student.signed_at = datetime.utcnow()
+    db.session.commit()
+    return student.digital_signature
+
+
+def _log_audit(action, target_type, target_id, target_name='', details=''):
+    log = AuditLog(
+        action=action,
+        target_type=target_type,
+        target_id=target_id,
+        target_name=target_name,
+        user_id=current_user.id,
+        user_name=current_user.name or current_user.email,
+        details=details,
+    )
+    db.session.add(log)
+    db.session.commit()
+
+
+@admin_bp.route('/certificados')
+@login_required
+@admin_required
+def certificates_list():
+    """Página de gestão de certificados."""
+    from models.student import Student
+    from models.delegation import Delegation
+    students = Student.query.order_by(Student.name).all()
+
+    eligible = 0
+    for s in students:
+        deleg = Delegation.query.get(s.delegation_id) if s.delegation_id else None
+        s._eligible = deleg and deleg.presence_status in ('presente', 'votante')
+
+    audit_logs = AuditLog.query.order_by(AuditLog.created_at.desc()).limit(50).all()
+
+    return render_template('admin/certificates_list.html',
+                           students=students,
+                           total=len(students),
+                           released=sum(1 for s in students if s.certificate_released),
+                           has_hash=sum(1 for s in students if s.certificate_hash),
+                           eligible=sum(1 for s in students if s._eligible),
+                           event_phase=EventConfig.get_phase(),
+                           audit_logs=audit_logs)
+
+
+@admin_bp.route('/certificados/compilar', methods=['POST'])
+@login_required
+@admin_required
+def certificates_compile():
+    """Executa o algoritmo de compilação por assiduidade."""
+    count = _compile_certificates()
+    _log_audit('compile_certificates', 'system', 0, details=f'Compilados {count} certificados')
+    flash(f'✅ Certificados compilados para {count} alunos com presença registrada!', 'success')
+    return redirect(url_for('admin.certificates_list'))
+
+
+@admin_bp.route('/certificados/<int:id>/liberar', methods=['POST'])
+@login_required
+@admin_required
+def certificate_release(id):
+    """Libera o certificado de um aluno específico."""
+    from models.student import Student
+    student = Student.query.get_or_404(id)
+    if not student.certificate_hash:
+        student.certificate_hash = str(_uuid.uuid4())
+        student.certificate_url = url_for('certificate_view', hash=student.certificate_hash, _external=True)
+    student.certificate_released = True
+    db.session.commit()
+    _log_audit('release_certificate', 'student', student.id, student.name)
+    flash(f'✅ Certificado liberado para {student.name}!', 'success')
+    return redirect(url_for('admin.certificates_list'))
+
+
+@admin_bp.route('/certificados/liberar-todos', methods=['POST'])
+@login_required
+@admin_required
+def certificates_release_all():
+    """Libera certificados de todos os alunos com hash gerado."""
+    from models.student import Student
+    students = Student.query.filter(
+        Student.certificate_hash.isnot(None),
+        Student.certificate_hash != '',
+        Student.certificate_released == False
+    ).all()
+    for s in students:
+        s.certificate_released = True
+    db.session.commit()
+    _log_audit('release_all_certificates', 'system', 0, details=f'{len(students)} certificados liberados em lote')
+    flash(f'✅ {len(students)} certificados liberados em lote!', 'success')
+    return redirect(url_for('admin.certificates_list'))
+
+
+@admin_bp.route('/certificados/reverter/<int:id>', methods=['POST'])
+@login_required
+@admin_required
+def certificate_revoke(id):
+    """Reverte a liberação de um certificado."""
+    from models.student import Student
+    student = Student.query.get_or_404(id)
+    student.certificate_released = False
+    db.session.commit()
+    _log_audit('revoke_certificate', 'student', student.id, student.name)
+    flash(f'🔒 Certificado de {student.name} revertido.', 'info')
+    return redirect(url_for('admin.certificates_list'))
+
+
+# ── Assinatura Digital ────────────────────────────────────────
+
+@admin_bp.route('/certificados/<int:id>/assinar', methods=['POST'])
+@login_required
+@admin_required
+def certificate_sign(id):
+    """Assina digitalmente (HMAC) o certificado de um aluno."""
+    student = Student.query.get_or_404(id)
+    if not student.certificate_hash:
+        student.certificate_hash = str(_uuid.uuid4())
+        student.certificate_url = url_for('vote.certificate_view', hash=student.certificate_hash, _external=True)
+        db.session.commit()
+    sig = _sign_certificate(student)
+    if sig:
+        _log_audit('sign_certificate', 'student', student.id, student.name)
+        flash(f'✅ Certificado de {student.name} assinado digitalmente!', 'success')
+    else:
+        flash('⚠️ Não foi possível assinar.', 'error')
+    return redirect(url_for('admin.certificates_list'))
+
+
+@admin_bp.route('/certificados/assinar-todos', methods=['POST'])
+@login_required
+@admin_required
+def certificates_sign_all():
+    """Assina digitalmente todos os certificados compilados."""
+    students = Student.query.filter(
+        Student.certificate_hash.isnot(None),
+        Student.certificate_hash != '',
+    ).all()
+    count = 0
+    for s in students:
+        sig = _sign_certificate(s)
+        if sig:
+            count += 1
+    _log_audit('sign_all_certificates', 'system', 0, details=f'{count} certificados assinados')
+    flash(f'✅ {count} certificados assinados digitalmente!', 'success')
+    return redirect(url_for('admin.certificates_list'))
+
+
+@admin_bp.route('/certificados/<int:id>/remover-assinatura', methods=['POST'])
+@login_required
+@admin_required
+def certificate_unsign(id):
+    """Remove a assinatura digital de um certificado."""
+    student = Student.query.get_or_404(id)
+    student.digital_signature = None
+    student.signed_at = None
+    db.session.commit()
+    _log_audit('unsign_certificate', 'student', student.id, student.name)
+    flash(f'🔓 Assinatura removida de {student.name}.', 'info')
+    return redirect(url_for('admin.certificates_list'))
+
+
+# ══════════════════════════════════════════════════════════════
+#  DASHBOARD DO DIRETOR (Mesa / Chair)
+# ══════════════════════════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════
+#  CONFIGURAÇÃO DE NOTIFICAÇÕES
+# ══════════════════════════════════════════════════════════════
+
+@admin_bp.route('/notificacoes', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def notifications_config():
+    from models.system_config import SystemConfig
+
+    if request.method == 'POST':
+        section = request.form.get('section', '')
+
+        if section == 'email':
+            SystemConfig.set('smtp_server', request.form.get('smtp_server', ''))
+            SystemConfig.set('smtp_port',   request.form.get('smtp_port', '587'))
+            SystemConfig.set('smtp_user',   request.form.get('smtp_user', ''))
+            SystemConfig.set('smtp_pass',   request.form.get('smtp_pass', ''))
+            SystemConfig.set('from_email',  request.form.get('from_email', ''))
+            flash('Configurações de e-mail salvas!', 'success')
+
+        elif section == 'whatsapp':
+            SystemConfig.set('whatsapp_api_url', request.form.get('whatsapp_api_url', ''))
+            SystemConfig.set('whatsapp_api_key', request.form.get('whatsapp_api_key', ''))
+            flash('Configurações de WhatsApp salvas!', 'success')
+
+        elif section == 'general':
+            SystemConfig.set('auto_email',    '1' if request.form.get('auto_email') else '0')
+            SystemConfig.set('auto_whatsapp', '1' if request.form.get('auto_whatsapp') else '0')
+            flash('Preferências de disparo salvas!', 'success')
+
+        return redirect(url_for('admin.notifications_config'))
+
+    configs = {
+        'smtp_server': SystemConfig.get('smtp_server', ''),
+        'smtp_port':   SystemConfig.get('smtp_port', '587'),
+        'smtp_user':   SystemConfig.get('smtp_user', ''),
+        'smtp_pass':   SystemConfig.get('smtp_pass', ''),
+        'from_email':  SystemConfig.get('from_email', ''),
+        'whatsapp_api_url': SystemConfig.get('whatsapp_api_url', ''),
+        'whatsapp_api_key': SystemConfig.get('whatsapp_api_key', ''),
+        'auto_email':    SystemConfig.get('auto_email', '1'),
+        'auto_whatsapp': SystemConfig.get('auto_whatsapp', '0'),
+    }
+    return render_template('admin/notifications_config.html', configs=configs)
+
+
+@admin_bp.route('/notificacoes/testar-email', methods=['POST'])
+@login_required
+@admin_required
+def test_email_config():
+    from models.system_config import SystemConfig
+    from services.email_service import send_approval_email
+
+    success, msg = send_approval_email(
+        SystemConfig.get,
+        to_email=current_user.email,
+        student_name=current_user.name,
+        login_email='teste@exemplo.com',
+        password='teste2025',
+    )
+    if success:
+        flash(f'E-mail de teste enviado para {current_user.email}! Verifique sua caixa de entrada.', 'success')
+    else:
+        flash(f'Falha ao enviar e-mail de teste: {msg}', 'error')
+    return redirect(url_for('admin.notifications_config'))
+
+
+@admin_bp.route('/diretor')
+@login_required
+@moderator_required
+def director_dashboard():
+    """Dashboard focado em moderação para a Mesa Diretora."""
+    from models.theme import Theme
+    themes = Theme.query.all()
+    phase  = EventConfig.get_phase()
+
+    # Oradores ativos
+    oradores_count = Delegation.query.filter(Delegation.orador == True).count()
+
+    # Chamada stats
+    presentes = Delegation.query.filter_by(presence_status='presente').count()
+    votantes  = Delegation.query.filter_by(presence_status='votante').count()
+    ausentes  = Delegation.query.filter_by(presence_status='ausente').count()
+
+    # Votações abertas
+    from models.vote import VoteSession
+    open_votes = VoteSession.query.filter_by(status='open').count()
+
+    # DPOs pendentes
+    from models.delegation import Delegation
+    dpos = Delegation.query.filter(Delegation.dpo_uploaded == True).count()
+
+    # Item atual da agenda
+    current_agenda = AgendaItem.query.filter_by(status='now').first()
+
+    return render_template('admin/dashboard_director.html',
+                           themes=themes,
+                           event_phase=phase,
+                           oradores_count=oradores_count,
+                           presentes=presentes,
+                           votantes=votantes,
+                           ausentes=ausentes,
+                           open_votes=open_votes,
+                           dpos=dpos,
+                           current_agenda=current_agenda)

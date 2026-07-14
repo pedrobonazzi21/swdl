@@ -385,17 +385,31 @@
     'admin.documento_enviar', 'admin.documento_download', 'admin.documento_deletar',
     'admin.themes_list', 'admin.theme_create', 'admin.theme_delete',
     'admin.dpos_list', 'admin.dpo_download', 'admin.set_phase',
-    'admin.convocar_page', 'admin.convocar_toggle', 'admin.convocar_set_theme'] -%}
+    'admin.convocar_page', 'admin.convocar_toggle', 'admin.convocar_set_theme',
+    'admin.convocar_all', 'admin.convocar_uncall_all', 'admin.convocar_by_theme',
+    'admin.certificates_list', 'admin.certificates_compile', 'admin.certificate_release',
+    'admin.certificates_release_all', 'admin.certificate_revoke',
+    'admin.certificate_sign',     'admin.certificates_sign_all', 'admin.certificate_unsign',
+    'admin.notifications_config', 'admin.test_email_config'] -%}
   {%- set simulacao_endpoints = ['admin.chamada_panel', 'admin.set_presence',
     'admin.chamada_control_screen', 'admin.oradores_panel', 'admin.oradores_toggle',
     'admin.oradores_control_screen', 'admin.cronometro_panel',
     'admin.crisis_activate', 'admin.crisis_deactivate', 'admin.invocar_sessao',
     'vote.vote_list', 'vote.vote_create', 'vote.vote_detail', 'vote.vote_toggle',
     'vote.vote_delete', 'vote.vote_telao', 'vote.vote_results',
-    'vote.vote_toggle_status', 'admin.invocar_page'] -%}
+    'vote.vote_toggle_status', 'admin.invocar_page',
+    'admin.director_dashboard'] -%}
   {%- set is_gestao = request.endpoint in gestao_endpoints -%}
   {%- set is_simulacao = request.endpoint in simulacao_endpoints -%}
-  {%- set active_app = 'gestao' if is_gestao else ('simulacao' if is_simulacao else 'gestao') -%}
+  {%- if is_gestao and is_admin -%}
+    {%- set active_app = 'gestao' -%}
+  {%- elif is_simulacao -%}
+    {%- set active_app = 'simulacao' -%}
+  {%- elif event_phase == 'during' -%}
+    {%- set active_app = 'simulacao' -%}
+  {%- else -%}
+    {%- set active_app = 'gestao' if is_admin else 'simulacao' -%}
+  {%- endif -%}
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
@@ -407,6 +421,7 @@
 
     <!-- ── APP SWITCHER ─────────────────────────────────── -->
     <div class="app-switcher">
+      {% if is_admin %}
       <a href="{{ url_for('admin.dashboard') }}"
          class="app-btn {{ 'active' if active_app == 'gestao' }}">
         <span class="app-btn-icon">📋</span>
@@ -415,7 +430,8 @@
           <div style="font-size:9px;color:rgba(255,255,255,.3);font-weight:400">Pré e Pós-Evento</div>
         </div>
       </a>
-      <a href="{{ url_for('admin.chamada_panel') }}"
+      {% endif %}
+      <a href="{{ url_for('admin.director_dashboard') if not is_admin else url_for('admin.chamada_panel') }}"
          class="app-btn {{ 'active' if active_app == 'simulacao' }}">
         <span class="app-btn-icon">🔴</span>
         <div>
@@ -427,7 +443,8 @@
 
     <div class="sidebar-divider"></div>
 
-    <!-- ── APP: GESTÃO ──────────────────────────────────── -->
+    <!-- ── APP: GESTÃO (só admin) ───────────────────────── -->
+    {% if is_admin %}
     <div class="sidebar-group {{ 'collapsed' if active_app == 'simulacao' }}" id="app-gestao">
       <div class="sidebar-section">Dashboard</div>
       <ul class="sidebar-nav">
@@ -471,8 +488,14 @@
       <ul class="sidebar-nav">
         <li>
           <a href="{{ url_for('admin.news_list') }}"
-             class="{{ 'active' if 'news' in (request.endpoint or '') }}">
+             class="{{ 'active' if request.endpoint and 'news_' in request.endpoint }}">
             <span class="nav-icon">📰</span> Notícias
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.categories_list') }}"
+             class="{{ 'active' if request.endpoint and 'categor' in request.endpoint }}">
+            <span class="nav-icon">🏷️</span> Categorias
           </a>
         </li>
         <li>
@@ -488,9 +511,15 @@
           </a>
         </li>
         <li>
-          <a href="{{ url_for('admin.themes_list') }}"
-             class="{{ 'active' if 'theme' in (request.endpoint or '') }}">
-            <span class="nav-icon">🏷️</span> Temas & Debates
+          <a href="{{ url_for('admin.categories_list') }}"
+             class="{{ 'active' if request.endpoint and 'categor' in request.endpoint }}">
+            <span class="nav-icon">🏷️</span> Categorias
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('admin.alerts_list') }}"
+             class="{{ 'active' if request.endpoint and 'alert' in request.endpoint }}">
+            <span class="nav-icon">🚨</span> Alertas Ticker
           </a>
         </li>
       </ul>
@@ -505,6 +534,16 @@
         </li>
       </ul>
 
+      <div class="sidebar-section">Certificados</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.certificates_list') }}"
+             class="{{ 'active' if 'certificate' in (request.endpoint or '') }}">
+            <span class="nav-icon">🎓</span> Certificados
+          </a>
+        </li>
+      </ul>
+
       <div class="sidebar-section">Relatórios</div>
       <ul class="sidebar-nav">
         <li>
@@ -514,7 +553,18 @@
           </a>
         </li>
       </ul>
+
+      <div class="sidebar-section">Sistema</div>
+      <ul class="sidebar-nav">
+        <li>
+          <a href="{{ url_for('admin.notifications_config') }}"
+             class="{{ 'active' if 'notific' in (request.endpoint or '') }}">
+            <span class="nav-icon">🔔</span> Notificações
+          </a>
+        </li>
+      </ul>
     </div>
+    {% endif %}
 
     <!-- ── APP: SIMULAÇÃO ───────────────────────────────── -->
     <div class="sidebar-group {{ 'collapsed' if active_app == 'gestao' }}" id="app-simulacao">
@@ -598,7 +648,7 @@
 
     <!-- ── MINI-APP BAR ──────────────────────────────────── -->
     <div class="mini-app-bar" id="miniAppBar">
-      {% if active_app == 'gestao' %}
+      {% if is_admin and active_app == 'gestao' %}
       <a href="{{ url_for('admin.dashboard') }}"
          class="mini-app-tile {{ 'active' if request.endpoint == 'admin.dashboard' }}">
         <span class="mat-icon">🏠</span> Visão Geral
@@ -616,8 +666,16 @@
         <span class="mat-icon">📋</span> Inscrições
       </a>
       <a href="{{ url_for('admin.news_list') }}"
-         class="mini-app-tile {{ 'active' if 'news' in (request.endpoint or '') }}">
+          class="mini-app-tile {{ 'active' if request.endpoint and 'news_' in request.endpoint }}">
         <span class="mat-icon">📰</span> Notícias
+      </a>
+      <a href="{{ url_for('admin.categories_list') }}"
+          class="mini-app-tile {{ 'active' if request.endpoint and 'categor' in request.endpoint }}">
+        <span class="mat-icon">🏷️</span> Categorias
+      </a>
+      <a href="{{ url_for('admin.alerts_list') }}"
+          class="mini-app-tile {{ 'active' if request.endpoint and 'alert' in request.endpoint }}">
+        <span class="mat-icon">🚨</span> Alertas
       </a>
       <a href="{{ url_for('admin.agenda_list') }}"
          class="mini-app-tile {{ 'active' if 'agenda' in (request.endpoint or '') }}">
@@ -635,9 +693,17 @@
          class="mini-app-tile {{ 'active' if 'convocar' in (request.endpoint or '') }}">
         <span class="mat-icon">📢</span> Convocar
       </a>
+      <a href="{{ url_for('admin.certificates_list') }}"
+         class="mini-app-tile {{ 'active' if 'certificate' in (request.endpoint or '') }}">
+        <span class="mat-icon">🎓</span> Certificados
+      </a>
       <a href="{{ url_for('admin.dpos_list') }}"
          class="mini-app-tile {{ 'active' if 'dpo' in (request.endpoint or '') }}">
         <span class="mat-icon">📄</span> DPOs
+      </a>
+      <a href="{{ url_for('admin.notifications_config') }}"
+         class="mini-app-tile {{ 'active' if 'notific' in (request.endpoint or '') }}">
+        <span class="mat-icon">🔔</span> Notificações
       </a>
       {% elif active_app == 'simulacao' %}
       <a href="{{ url_for('admin.chamada_panel') }}"
@@ -655,6 +721,10 @@
       <a href="{{ url_for('admin.cronometro_panel') }}"
          class="mini-app-tile {{ 'active' if 'cronometro' in (request.endpoint or '') }}">
         <span class="mat-icon">⏱️</span> Cronômetro
+      </a>
+      <a href="{{ url_for('admin.dpos_list') }}"
+         class="mini-app-tile {{ 'active' if 'dpo' in (request.endpoint or '') }}">
+        <span class="mat-icon">📄</span> DPOs
       </a>
       <a href="{{ url_for('admin.invocar_page') }}"
          class="mini-app-tile {{ 'active' if request.endpoint in ('admin.invocar_page', 'admin.invocar_sessao') }}">

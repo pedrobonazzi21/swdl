@@ -21,6 +21,7 @@
           ('Nome',     ins.name),
           ('E-mail',   ins.email),
           ('Telefone', ins.phone or '—'),
+          ('Escola',   ins.school or '—'),
           ('Série',    ins.grade or '—'),
           ('Tipo',     ins.type),
           ('Parceiro', ins.partner_name or '—'),
@@ -79,6 +80,25 @@
         <div class="text-muted">
           Revisado em {{ ins.reviewed_at.strftime('%d/%m/%Y às %H:%M') if ins.reviewed_at else '—' }}
         </div>
+        {% set approved_user = ins.delegation.user if ins.delegation else None %}
+        {% if approved_user %}
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:700;letter-spacing:.08em;
+                      text-transform:uppercase;color:var(--muted);margin-bottom:8px">
+            Credenciais de Acesso
+          </div>
+          <div style="font-size:13px">
+            <div><strong>Login:</strong> {{ approved_user.email }}</div>
+            <div style="margin-top:4px">
+              <strong>Senha:</strong>
+              <span style="font-family:'DM Mono',monospace;background:var(--offwhite2);padding:2px 8px;border-radius:2px">
+                {{ approved_user.email.split('@')[0][:4]|lower }}2025
+              </span>
+              <span style="font-size:10px;color:var(--muted)"> (padrão — primeiras 4 letras do nome + 2025)</span>
+            </div>
+          </div>
+        </div>
+        {% endif %}
         {% if ins.delegation %}
         <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
           <div style="font-size:11px;font-weight:700;letter-spacing:.08em;

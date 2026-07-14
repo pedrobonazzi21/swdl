@@ -23,8 +23,9 @@ class News(db.Model):
     excerpt     = db.Column(db.String(300))          # resumo para o card
     body        = db.Column(db.Text, nullable=False)  # HTML rico (Quill)
     cover_image = db.Column(db.String(300))           # URL da imagem de capa
-    category    = db.Column(db.String(30), default='oficial')
+    category_id = db.Column(db.Integer, db.ForeignKey('categories.id'), nullable=True)
     committee   = db.Column(db.String(30), default='geral')
+    tags        = db.Column(db.String(300), default='')    # "diplomacia,cs,resolucao"
     is_crisis   = db.Column(db.Boolean, default=False)
     published   = db.Column(db.Boolean, default=False)
     created_at  = db.Column(db.DateTime, default=datetime.utcnow)
@@ -52,6 +53,9 @@ class News(db.Model):
         if s < 86400: return f'há {s//3600}h'
         return self.created_at.strftime('%d/%m/%Y')
 
+    def tags_list(self):
+        return [t.strip() for t in (self.tags or '').split(',') if t.strip()]
+
     def to_dict(self):
         return {
             'id':          self.id,
@@ -59,8 +63,11 @@ class News(db.Model):
             'slug':        self.slug,
             'excerpt':     self.excerpt or '',
             'cover_image': self.cover_image or '',
-            'category':    self.category,
+            'category':    self.category_obj.name if self.category_obj else 'geral',
+            'category_slug': self.category_obj.slug if self.category_obj else 'geral',
+            'category_icon': self.category_obj.icon if self.category_obj else '',
             'committee':   self.committee,
+            'tags':        self.tags_list(),
             'is_crisis':   self.is_crisis,
             'published':   self.published,
             'time_ago':    self.time_ago(),

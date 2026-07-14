@@ -59,6 +59,7 @@ def create_app():
         from models.student import Student
         from models.participation import ParticipationHistory
         from models.event_config import EventConfig
+        from models.system_config import SystemConfig
 
         db.create_all()
         _run_migrations(app)

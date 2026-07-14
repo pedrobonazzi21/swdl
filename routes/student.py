@@ -1,5 +1,5 @@
 from flask import (Blueprint, render_template, redirect,
-                   url_for, flash, request, abort, jsonify)
+                   url_for, flash, request, abort, jsonify, current_app)
 from flask_login import login_required, current_user
 from extensions import db
 from models.student import Student
@@ -10,7 +10,9 @@ from models.agenda import AgendaItem
 from models.document import Document
 from models.vote import VoteSession, Vote
 from models.event_config import EventConfig
+from models.audit_log import AuditLog
 from datetime import datetime
+import os
 
 student_bp = Blueprint('student', __name__)
 
@@ -121,15 +123,25 @@ def attendance():
 
     if request.method == 'POST' and delegation:
         action = request.form.get('action')
+        quick_mode = request.form.get('quick_mode')
+
         if action == 'registrar':
             delegation.presence_status = 'presente'
             db.session.commit()
             flash('Presença registrada com sucesso!', 'success')
+            if quick_mode:
+                from flask_login import logout_user
+                logout_user()
+                return redirect(url_for('auth.student_login'))
         elif action == 'modo_adaptado':
             delegation.presence_status = 'presente'
             student_profile.adapted_device = True
             db.session.commit()
             flash('Presença registrada em modo adaptado (dispositivo compartilhado).', 'success')
+            if quick_mode:
+                from flask_login import logout_user
+                logout_user()
+                return redirect(url_for('auth.student_login'))
         return redirect(url_for('student.attendance'))
 
     return render_template('student/attendance.html',
@@ -160,11 +172,14 @@ def voting():
             Vote.query.filter_by(delegation_id=delegation.id).all()
         }
 
+    presence_status = delegation.presence_status if delegation else 'ausente'
+
     return render_template('student/voting.html',
                            student=student_profile,
                            delegation=delegation,
                            open_sessions=open_sessions,
-                           voted_ids=voted_ids)
+                           voted_ids=voted_ids,
+                           presence_status=presence_status)
 
 
 # ── DOCUMENTOS ─────────────────────────────────────────────────
@@ -177,16 +192,30 @@ def documentos():
     if student_profile and student_profile.delegation_id:
         delegation = Delegation.query.get(student_profile.delegation_id)
 
+    cat = request.args.get('categoria', '')
+
+    q = Document.query
+    if cat:
+        q = q.filter(Document.category == cat)
     if delegation and delegation.theme_id:
-        docs = Document.query.filter(
+        q = q.filter(
             db.or_(Document.theme_id == delegation.theme_id, Document.theme_id.is_(None))
-        ).order_by(Document.created_at.desc()).all()
-    else:
-        docs = Document.query.order_by(Document.created_at.desc()).all()
+        )
+    docs = q.order_by(Document.created_at.desc()).all()
+
+    available_cats = [
+        ('', 'Todas'),
+        ('guias', 'Guias'),
+        ('comunicados', 'Comunicados'),
+        ('resolucoes', 'Resoluções'),
+        ('mesa', 'Mesa'),
+    ]
 
     return render_template('student/documentos.html',
                            student=student_profile,
-                           documentos=docs)
+                           documentos=docs,
+                           current_cat=cat,
+                           available_cats=available_cats)
 
 
 @student_bp.route('/student/documentos/<int:id>/download')
@@ -233,8 +262,73 @@ def certificados():
 @student_required
 def profile():
     student_profile = get_student()
+    delegation = None
+    if student_profile and student_profile.delegation_id:
+        delegation = Delegation.query.get(student_profile.delegation_id)
     return render_template('student/profile.html',
-                           student=student_profile)
+                           student=student_profile,
+                           delegation=delegation)
+
+
+# ── DPO (Documento de Posição Oficial) ────────────────────────
+
+UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER') or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'static', 'uploads', 'dpo'
+)
+
+
+@student_bp.route('/student/dpo/enviar', methods=['POST'])
+@login_required
+@student_required
+def dpo_upload():
+    student_profile = get_student()
+    if not student_profile or not student_profile.delegation_id:
+        flash('Você precisa estar vinculado a uma delegação para enviar DPO.', 'error')
+        return redirect(url_for('student.profile'))
+
+    delegation = Delegation.query.get(student_profile.delegation_id)
+    if not delegation:
+        flash('Delegação não encontrada.', 'error')
+        return redirect(url_for('student.profile'))
+
+    if 'dpo_file' not in request.files:
+        flash('Nenhum arquivo selecionado.', 'error')
+        return redirect(url_for('student.profile'))
+
+    file = request.files['dpo_file']
+    if file.filename == '':
+        flash('Nenhum arquivo selecionado.', 'error')
+        return redirect(url_for('student.profile'))
+
+    allowed = {'pdf'}
+    ext = file.filename.rsplit('.', 1)[-1].lower() if '.' in file.filename else ''
+    if ext not in allowed:
+        flash('Apenas arquivos PDF são permitidos.', 'error')
+        return redirect(url_for('student.profile'))
+
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+    safe_name = f"dpo_{delegation.id}_{delegation.country or 'delegacao'}.pdf"
+    filepath = os.path.join(UPLOAD_FOLDER, safe_name)
+    file.save(filepath)
+
+    delegation.dpo_path = filepath
+    delegation.dpo_uploaded = True
+    db.session.commit()
+
+    log = AuditLog(
+        action='dpo_upload',
+        target_type='delegation',
+        target_id=delegation.id,
+        target_name=f"{delegation.country or '?'} — {delegation.committee or '?'}",
+        user_id=current_user.id,
+        user_name=current_user.name or current_user.email,
+        details=f'DPO enviado por {current_user.name}',
+    )
+    db.session.add(log)
+    db.session.commit()
+
+    flash('📄 DPO enviado com sucesso!', 'success')
+    return redirect(url_for('student.profile'))
 
 
 # ── API: registrar presença (AJAX) ─────────────────────────────
@@ -276,11 +370,16 @@ def api_validate_certificate():
         return jsonify({'ok': False, 'valid': False,
                         'error': 'Certificado não encontrado ou não liberado.'}), 404
 
+    sig_valid = student.verify_signature(current_app.config.get('SECRET_KEY', 'swdl-secret')) if student.digital_signature else None
+
     return jsonify({
         'ok': True,
         'valid': True,
         'name': student.name,
         'certificate_url': student.certificate_url,
+        'digital_signature': bool(student.digital_signature),
+        'signature_valid': sig_valid,
+        'signed_at': student.signed_at.isoformat() if student.signed_at else None,
     })
 
 

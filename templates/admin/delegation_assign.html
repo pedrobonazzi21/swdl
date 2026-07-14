@@ -52,6 +52,17 @@
                  placeholder="Nome do colega que representa o mesmo país">
         </div>
 
+        <div class="form-group" style="margin-top:4px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" name="flag_animation" value="1"
+                   {{ 'checked' if deleg.flag_animation else '' }}>
+            <span>🎬 Animação da bandeira no telão</span>
+          </label>
+          <div style="font-size:11px;color:var(--muted);margin-left:24px">
+            Quando ativado, a bandeira do país terá uma animação de destaque no telão durante votações.
+          </div>
+        </div>
+
         <div style="display:flex;gap:8px;margin-top:8px">
           <button type="submit" class="btn btn-primary">🌍 Confirmar Designação</button>
           <a href="{{ url_for('admin.delegations_list') }}" class="btn btn-ghost">Cancelar</a>

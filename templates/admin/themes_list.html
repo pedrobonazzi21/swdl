@@ -4,29 +4,34 @@
 
 {% block content %}
 
-<div class="card" style="max-width: 600px; margin-bottom: 24px;">
+<div class="card" style="max-width: 700px; margin-bottom: 24px;">
   <div class="card-header">
     <span class="card-title">Criar Novo Tema</span>
   </div>
   <div class="card-body">
-    <form method="POST" action="{{ url_for('admin.theme_create') }}" style="display:flex;gap:12px;align-items:flex-end;">
-      <div class="form-group" style="flex:1; margin-bottom:0;">
+    <form method="POST" action="{{ url_for('admin.theme_create') }}" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group" style="flex:1;min-width:180px;margin-bottom:0;">
         <label>Nome do Tema / Debate</label>
         <input type="text" name="name" required placeholder="Ex: Estreito de Ormuz">
+      </div>
+      <div class="form-group" style="flex:1;min-width:180px;margin-bottom:0;">
+        <label>URL da Imagem</label>
+        <input type="url" name="image" placeholder="https://...">
       </div>
       <button type="submit" class="btn btn-primary">➕ Adicionar</button>
     </form>
   </div>
 </div>
 
-<div class="card" style="max-width: 600px;">
+<div class="card" style="max-width: 700px;">
   <div class="card-body" style="padding:0">
     <table class="admin-table">
       <thead>
         <tr>
           <th>ID</th>
-          <th>Nome do Tema</th>
-          <th style="width:100px;">Ações</th>
+          <th>Nome</th>
+          <th>Imagem</th>
+          <th style="width:140px;">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -35,14 +40,38 @@
           <td class="text-muted">{{ t.id }}</td>
           <td style="font-weight:600">{{ t.name }}</td>
           <td>
-            <form method="POST" action="{{ url_for('admin.theme_delete', id=t.id) }}" onsubmit="return confirm('ATENÇÃO: Deseja realmente deletar este tema?');">
-              <button class="btn btn-danger btn-sm" type="submit">🗑️ Deletar</button>
+            {% if t.image %}
+            <img src="{{ t.image }}" style="width:60px;height:40px;object-fit:cover;border-radius:3px" alt="">
+            {% else %}
+            <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="toggleEdit({{ t.id }})">✏️</button>
+            <form method="POST" action="{{ url_for('admin.theme_delete', id=t.id) }}" onsubmit="return confirm('ATENÇÃO: Deseja realmente deletar este tema?');" style="display:inline">
+              <button class="btn btn-danger btn-sm" type="submit">🗑️</button>
+            </form>
+          </td>
+        </tr>
+        <tr id="editRow{{ t.id }}" style="display:none">
+          <td colspan="4" style="padding:12px 16px;background:var(--offwhite)">
+            <form method="POST" action="{{ url_for('admin.theme_edit', id=t.id) }}" style="display:flex;gap:12px;align-items:flex-end;">
+              <div class="form-group" style="flex:1;margin-bottom:0;">
+                <label>Nome</label>
+                <input type="text" name="name" value="{{ t.name }}" required>
+              </div>
+              <div class="form-group" style="flex:1;margin-bottom:0;">
+                <label>URL da Imagem</label>
+                <input type="url" name="image" value="{{ t.image }}" placeholder="https://...">
+              </div>
+              <button class="btn btn-primary btn-sm">Salvar</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="toggleEdit({{ t.id }})">Cancelar</button>
             </form>
           </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="3" style="text-align:center;color:var(--muted);padding:32px">
+          <td colspan="4" style="text-align:center;color:var(--muted);padding:32px">
             Nenhum tema criado ainda.
           </td>
         </tr>
@@ -52,4 +81,10 @@
   </div>
 </div>
 
+<script>
+function toggleEdit(id) {
+  const row = document.getElementById('editRow' + id);
+  row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+}
+</script>
 {% endblock %}

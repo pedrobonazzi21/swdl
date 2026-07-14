@@ -14,6 +14,16 @@ from datetime import datetime
 vote_bp = Blueprint('vote', __name__)
 
 
+def moderator_required(f):
+    from functools import wraps
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_moderator():
+            return redirect(url_for('auth.login'))
+        return f(*args, **kwargs)
+    return decorated
+
+
 def _broadcast_results(session_id):
     """Emite os resultados atualizados para todos os clientes."""
     session = VoteSession.query.get(session_id)
@@ -30,18 +40,16 @@ def _broadcast_results(session_id):
 
 @vote_bp.route('/admin/votacoes')
 @login_required
+@moderator_required
 def vote_list():
-    if not current_user.is_admin():
-        return redirect(url_for('auth.login'))
     sessions = VoteSession.query.order_by(VoteSession.created_at.desc()).all()
     return render_template('admin/vote_list.html', sessions=sessions)
 
 
 @vote_bp.route('/admin/votacoes/nova', methods=['GET', 'POST'])
 @login_required
+@moderator_required
 def vote_create():
-    if not current_user.is_admin():
-        return redirect(url_for('auth.login'))
 
     if request.method == 'POST':
         session = VoteSession(
@@ -67,9 +75,8 @@ def vote_create():
 
 @vote_bp.route('/admin/votacoes/<int:id>/fechar', methods=['POST'])
 @login_required
+@moderator_required
 def vote_close(id):
-    if not current_user.is_admin():
-        return redirect(url_for('auth.login'))
 
     session = VoteSession.query.get_or_404(id)
     session.status    = 'closed'
@@ -87,9 +94,8 @@ def vote_close(id):
 
 @vote_bp.route('/admin/votacoes/<int:id>/deletar', methods=['POST'])
 @login_required
+@moderator_required
 def vote_delete(id):
-    if not current_user.is_admin():
-        return redirect(url_for('auth.login'))
     session = VoteSession.query.get_or_404(id)
     db.session.delete(session)
     db.session.commit()
@@ -99,9 +105,8 @@ def vote_delete(id):
 
 @vote_bp.route('/admin/votacoes/<int:id>/resultados')
 @login_required
+@moderator_required
 def vote_results(id):
-    if not current_user.is_admin():
-        return redirect(url_for('auth.login'))
     session = VoteSession.query.get_or_404(id)
     votes   = Vote.query.filter_by(session_id=id).all()
 
@@ -129,8 +134,8 @@ def vote_results(id):
 @vote_bp.route('/delegado/votar')
 @login_required
 def delegate_vote_page():
-    if current_user.role != 'delegate':
-        return redirect(url_for('auth.delegate_login'))
+    if current_user.role not in ('student', 'delegate'):
+        return redirect(url_for('auth.student_login'))
 
     delegation    = Delegation.query.filter_by(user_id=current_user.id).first()
     open_sessions = VoteSession.query.filter_by(status='open').all()
@@ -173,6 +178,10 @@ def api_submit_vote():
     vote_session = VoteSession.query.get(session_id)
     if not vote_session or vote_session.status != 'open':
         return jsonify({'ok': False, 'error': 'Votação encerrada ou não encontrada'}), 400
+
+    # Verifica se a delegação está presente (regra de integridade)
+    if delegation.presence_status == 'ausente':
+        return jsonify({'ok': False, 'error': 'Presença obrigatória para votar. Registre sua presença primeiro.'}), 403
 
     # Verifica voto duplicado
     existing = Vote.query.filter_by(
@@ -242,6 +251,21 @@ def on_join_telao(data):
     session = VoteSession.query.filter_by(status='open')                               .order_by(VoteSession.created_at.desc()).first()
     if session:
         emit('vote_opened', session.to_dict())
+
+
+# ══════════════════════════════════════════════════════════════
+#  CERTIFICADOS — visualização pública
+# ══════════════════════════════════════════════════════════════
+
+@vote_bp.route('/certificado/<hash>')
+def certificate_view(hash):
+    """Página pública de visualização de certificado."""
+    from models.student import Student
+    student = Student.query.filter_by(certificate_hash=hash).first()
+    if not student or not student.certificate_released:
+        return render_template('public/certificate_invalid.html'), 404
+    return render_template('public/certificate_view.html',
+                           student=student)
 
 
 # ── API: checar votações abertas e status de voto ─────────────

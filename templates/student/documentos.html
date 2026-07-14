@@ -9,6 +9,15 @@
   </div>
 </div>
 
+<div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+  {% for val, label in available_cats %}
+  <a href="{{ url_for('student.documentos', categoria=val) if val else url_for('student.documentos') }}"
+     class="btn btn-sm {{ 'btn-primary' if current_cat == val else 'btn-ghost' }}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
 <div class="card">
   <div class="card-body" style="padding:0">
     {% for doc in documentos %}

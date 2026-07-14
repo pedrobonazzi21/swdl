@@ -29,6 +29,12 @@ class User(UserMixin, db.Model):
         return check_password_hash(self.password, password)
 
     def is_admin(self):
+        return self.role == 'admin'
+
+    def is_director(self):
+        return self.role == 'director'
+
+    def is_moderator(self):
         return self.role in ('admin', 'director')
 
     def __repr__(self):

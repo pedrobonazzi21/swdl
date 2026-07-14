@@ -15,6 +15,23 @@
 </div>
 {% endif %}
 
+{% if presence_status == 'ausente' and delegation %}
+<div class="card" style="margin-bottom:20px;border:2px solid var(--orange);background:rgba(212,131,15,.04)">
+  <div class="card-body" style="display:flex;align-items:center;gap:14px;padding:16px 22px">
+    <span style="font-size:28px">⚠️</span>
+    <div>
+      <div style="font-size:14px;font-weight:700;color:var(--navy)">Presença não registrada</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">
+        Você precisa registrar sua presença antes de votar.
+        <a href="{{ url_for('student.attendance') }}" style="color:var(--gold);font-weight:600;text-decoration:underline">
+          Registrar presença →
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if open_sessions %}
   {% for session in open_sessions %}
   <div class="card" style="margin-bottom:20px">
@@ -34,6 +51,12 @@
           <div style="font-size:13px;color:var(--muted);margin-top:4px">
             Strict Single Vote: apenas um voto por delegação.
           </div>
+        </div>
+      {% elif delegation and presence_status == 'ausente' %}
+        <div style="text-align:center;padding:24px;color:var(--muted);background:rgba(212,131,15,.04);border-radius:6px">
+          <div style="font-size:32px;margin-bottom:8px">⚠️</div>
+          <div style="font-size:14px;font-weight:600;color:var(--orange);margin-bottom:4px">Registre sua presença primeiro</div>
+          <div style="font-size:12px">Você precisa estar presente para votar.</div>
         </div>
       {% elif delegation %}
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px" id="voteOptions">
